@@ -1,0 +1,955 @@
+== How this file reads
+== A line is what somebody types, an arrow, and the answer beside it; a dot is no answer. Each line is a page of its own,
+== except between two lines of ---, which are one page. The clock reads noon on Friday 4 December 2026 in Dhaka, and one US
+== dollar is 125 taka, 0.9 euros, 0.8 pounds, 90 rupees, 1.5 Australian, 1.25 Canadian and 1.3 Singapore dollars, 150 yen,
+== 7.2 yuan, 4.4 ringgit, 3.67 dirhams, 3.75 riyals and 0.31 Kuwaiti dinars.
+
+== The page as it opens, and the lines it offers to try
+---
+# Client website                             → ·
+Design = ৳45,000                             → ৳45,000
+Build = 1.2 lakh taka                        → ৳1,20,000
+Hosting = ৳850 × 12                          → ৳10,200
+Cost = sum                                   → ৳1,75,200
+VAT = 5% of Cost                             → ৳8,760
+Total = Cost + VAT                           → ৳1,83,960
+Total in dollars                             → $1,471.68
+
+# Today                                      → ·
+20% off 3,500                                → 2,800
+50 GB / 100 Mbps                             → 1 h 6 min 40 s
+today + 90 days                              → 4 Mar 2027
+10 am New York in Dhaka                      → 9:00 pm
+500 riyal in taka                            → ৳16,666.67
+৳800/hour × 36 hours                         → ৳28,800
+15% discount on ৳2,400                       → ৳2,040
+450 is what % of 600                         → 75%
+3 katha in sq ft                             → 2,160 sq ft
+days until 16 December                       → 12 days
+255 in hex                                   → 0xFF
+১,২০০ টাকা + ১৫%                             → ৳১,৩৮০
+5 ft 7 in in cm                              → 170.18 cm
+2 bhori in grams                             → 23.328 g
+time in London                               → 6:00 am
+16 px in rem                                 → 1 rem
+---
+
+== Sums
+8 times 9                                    → 72
+(2+3)*4                                      → 20
+3 + 4 × 2 ^ 2                                → 19
+((2+3)*(4-1))/5                              → 3
+10 / 2 * 5                                   → 25
+10 - 5 - 2                                   → 3
+-5 + 3                                       → -2
+10/3                                         → 3.3333
+1/3                                          → 0.33333
+0.1 + 0.2                                    → 0.3
+12 / 0                                       → ·
+10 % 3                                       → 1
+10 mod 3                                     → 1
+2 ** 8                                       → 256
+6 (3) = 18                                   → 18
+20 + 30 =                                    → 50
+=5+3                                         → 8
+2x500                                        → 1,000
+500x2                                        → 1,000
+2 x 500                                      → 1,000
+3²                                           → 9
+5² + 3                                       → 28
+2³                                           → 8
+π × 5²                                       → 78.5398
+√16                                          → 4
+√(9 + 16)                                    → 5
+5!                                           → 120
+3! + 4                                       → 10
+1,000.50 + 2                                 → 1,002.5
+1_000_000 / 4                                → 250,000
+1.000,50                                     → ·
+2 1/2 + 1                                    → 3.5
+2½ × 4                                       → 10
+1920 × 9/16                                  → 1,080
+5 300 in sci                                 → 5.3e3
+
+== Half typed
+5 km +                                       → 5 km
+5+5+                                         → 10
+5 ×                                          → 5
+(5 + 3                                       → 8
+5 + (                                        → 5
+20%                                          → 20%
+20% o                                        → 20%
+Total in                                     → ·
+5000 in dol                                  → 5,000
+---
+Budget = 5000                                → 5,000
+Budget in                                    → 5,000
+---
+---
+Budget = 5000                                → 5,000
+Budget in dol                                → 5,000
+---
+
+== Percentages
+$10 - 40%                                    → $6
+20% of $10                                   → $2
+5% on $30                                    → $31.50
+6% off 40 EUR                                → €37.60
+20% off 3,500                                → 2,800
+3500 less 20%                                → 2,800
+1200 + 25% - 10%                             → 1,350
+20 + 30 + 10%                                → 55
+20 + 30 × 10%                                → 23
+100 + 5% of 200                              → 110
+10% of 500 + 5% of 200                       → 60
+100 / 5%                                     → 2,000
+50% + 10%                                    → 60%
+-20%                                         → -20%
+$50 as a % of $100                           → 50%
+$70 as a % on $20                            → 250%
+$20 as a % off $70                           → 71.43%
+300 / 1200 in %                              → 25%
+(1500 - 1200) / 1200 in %                    → 25%
+450 is what % of 600                         → 75%
+5% of what is 6 EUR                          → €120
+5% on what is 6 EUR                          → €5.71
+5% off what is 6 EUR                         → €6.32
+15% off what is 1700                         → 2,000
+what is 10% of 500                           → 50
+how much is 15% of 2400                      → 360
+2000 + 15% VAT                               → 2,300
+2000 + VAT 15%                               → 2,300
+VAT 15% of 2000                              → 300
+15% VAT on 2000                              → 300
+VAT 15% on 2000                              → 300
+10% tip on 1250                              → 125
+9% interest on ৳5,00,000                     → ৳45,000
+20% discount on 3500                         → 2,800
+10% increase on 500                          → 550
+10% decrease on 500                          → 450
+increase 500 by 10%                          → 550
+decrease 500 by 10%                          → 450
+reduce 500 by 10%                            → 450
+500 increased by 10%                         → 550
+500 reduced by 10%                           → 450
+change from 400 to 500                       → 25%
+% change from 400 to 500                     → 25%
+400 to 500 in %                              → 25%
+from 500 to 400 in %                         → -20%
+500000 at 9%                                 → 45,000
+৳5 lakh at 9%                                → ৳45,000
+৳5,00,000 × 9% / 12                          → ৳3,750
+15 % of 200                                  → 30
+5000 with 20% discount                       → 4,000
+5000 at 20% off                              → 4,000
+Shirt 1200 20% off                           → 960
+discount 20% on 5000                         → 4,000
+5000 + 20% discount                          → ·
+45 out of 60                                 → 75%
+85 of 100 in %                               → 85%
+2 of 5                                       → ·
+what percent of 60 is 45                     → 75%
+10 per cent of 500                           → 50
+raise 20000 by 15%                           → 23,000
+VAT from 28750 at 15%                        → ·
+2000 + 15% off                               → ·
+5000 + 20% reduction                         → ·
+20% off on 3000                              → 2,400
+3000 - 500 discount                          → 2,500
+5000 and 20% discount                        → ·
+100% / 3                                     → 33.33%
+VAT on 45000                                 → ·
+
+== Parts and shares
+half of 500                                  → 250
+half of ৳5 lakh                              → ৳2,50,000
+1/2 of 500                                   → 250
+a quarter of 800                             → 200
+a third of 900                               → 300
+two thirds of 900                            → 600
+three quarters of 800                        → 600
+double 50                                    → 100
+twice ৳50                                    → ৳100
+1200 / 4 people                              → 300
+1200 split 4 ways                            → 300
+৳1200 split between 5 people                 → ৳240
+split ৳1200 by 4                             → ৳300
+45 out of 60 in %                            → 75%
+
+== Money
+$30 in Euro                                  → €27
+$30 CAD + 5 USD - 7EUR                       → C$26.53
+$2k                                          → $2,000
+2M eur                                       → €2,000,000
+1 usd in bdt                                 → ৳125
+$1 to taka                                   → ৳125
+USD 200 in taka                              → ৳25,000
+USD200 in taka                               → ৳25,000
+500 riyal in taka                            → ৳16,666.67
+1000 yen in taka                             → ৳833.33
+£30 in taka                                  → ৳4,687.50
+100 pounds in taka                           → ৳15,625
+50 dollars in pounds                         → £40
+100 rupees in taka                           → ৳138.89
+Rs 500 in taka                               → ৳694.44
+Rs. 500 in taka                              → ৳694.44
+$20 in euro - 5% discount                    → €17.10
+৳500 - ৳800                                  → -৳300
+৳-500                                        → -৳500
+500৳                                         → ৳500
+Tk 500 + Tk 250                              → ৳750
+Tk.100                                       → ৳100
+Tk.1,500 + Tk.250                            → ৳1,750
+Tk. 50,000/-                                 → ৳50,000
+tk100                                        → ৳100
+100tk                                        → ৳100
+100 tk.                                      → ৳100
+BDT500                                       → ৳500
+100/- + 50/-                                 → 150
+25000 /-                                     → 25,000
+500/=                                        → 500
+৳500/= × 3                                   → ৳1,500
+15k taka                                     → ৳15,000
+max(৳500, ৳800)                              → ৳800
+
+== Lakh, crore and million
+1.2 lakh taka                                → ৳1,20,000
+2 crore 35 lakh / 12                         → 19,58,333.33
+1,20,000 + 5%                                → 1,26,000
+1.2 cr taka                                  → ৳1,20,00,000
+2.5 lakh × 3%                                → 7,500
+25 lakh BDT in USD                           → $20,000
+5 bn                                         → 5,000,000,000
+2.5 mn usd                                   → $2,500,000
+1 crore in lakh                              → 100 lakh
+15 lakh in crore                             → 0.15 crore
+1.5 million in lakh                          → 15 lakh
+25 lakh in million                           → 2.5 million
+1e9 in million                               → 1,000 million
+৳2,50,00,000 in crore                        → ৳2.5 crore
+1.5lakh                                      → 1,50,000
+
+== So much each, and so much a month
+3 shirts at ৳450                             → ৳1,350
+3 @ 450                                      → 1,350
+5kg @65                                      → 325
+5 kg rice at 65                              → 325
+5 kg rice @ ৳65                              → ৳325
+2 dozen eggs at ৳12                          → ৳288
+250 units at ৳8.50                           → ৳2,125
+৳65/kg × 5 kg                                → ৳325
+৳65/kg × 5                                   → ৳325
+৳450/pc × 3                                  → ৳1,350
+৳60 per plate × 5                            → ৳300
+1200 sq ft × ৳5,500                          → ৳66,00,000
+1200 sq ft at ৳5,500                         → ৳66,00,000
+৳850 a month × 12                            → ৳10,200
+৳850/month × 12                              → ৳10,200
+৳1200 per month × 12                         → ৳14,400
+1500 taka a day for 30 days                  → ৳45,000
+10 dollars an hour for 8 hours               → $80
+৳12,000 a month for 2 years                  → ৳2,88,000
+8 hours a day for 5 days                     → 40 h
+৳800/hour × 1.5                              → ৳1,200/h
+৳5000 at ৳800/hour                           → 6 h 15 min
+৳25,000 at ৳1,000/hour                       → 25 h
+3 days at 8 hours/day                        → 24 h
+24 hours at 8 hours/day                      → 3 days
+৳12000/year in taka/month                    → ৳1,000/month
+৳10,200 / 12 months                          → ৳850/month
+---
+rate = ৳800/hour                             → ৳800/h
+36 hours × rate                              → ৳28,800
+36 hours at ৳800                             → ৳28,800
+---
+3 shirts 450 each                            → 1,350
+5 tickets at 1200 each                       → 6,000
+25 students at 500 taka each                 → ৳12,500
+1200 each for 5 people                       → 6,000
+1200 each x 5                                → 6,000
+450 each                                     → 450
+2 pizzas ৳850 each                           → ৳1,700
+3 kg potatoes 45 each                        → 135
+2500/month x 6                               → 15,000
+Hotel $45/night x 3 nights in taka           → ৳16,875
+
+== What a figure counts, and words inside a sum
+Cement 50 bags x 550                         → 27,500
+25 students x 500                            → 12,500
+500 taka x 25 students                       → ৳12,500
+5 users x $6                                 → $30
+300 kWh x ৳8.50                              → ৳2,550
+Labour 5 people x 800 x 10 days              → 40,000
+Hotel 3500 x 3 nights x 2 rooms              → 21,000
+Lunch 350 + dinner 500 + snacks 120          → 970
+30000 basic + 15000 house + 2000 medical     → 47,000
+Domain $12 + hosting $60                     → $72
+Website (design) 25,000 + hosting 3,600      → 28,600
+rent 25000 + 5% service charge               → 26,250
+salary 50000 + bonus 10000 - tax 5%          → 57,000
+Logo + banner 5000                           → 5,000
+Logo & banner 5000                           → 5,000
+Lunch/dinner 800                             → 800
+500 per head x 25                            → 12,500
+500 per head for 25 people                   → 12,500
+৳3500 per night for 3 nights                 → ৳10,500
+65/kg x 5 kg                                 → 325
+Salary - Rent - 5000                         → ·
+Salary + 5000                                → ·
+(tea 20 + cake 45) x 3                       → 195
+Lunch for 12 people at 120                   → 1,440
+
+== A quantity times a price
+Fish 2.5 kg x 450                            → 1,125
+5 kg x 65                                    → 325
+Tiles 100 sqft x 45                          → 4,500
+36 hours x 800                               → 28,800
+Food 800 x 3 days                            → 2,400
+500000 x 9% x 5 years                        → 225,000
+45 min x 4                                   → 180 min
+25 kg x 4                                    → 100 kg
+25 kg x 40 in ton                            → 1 t
+10 KB x 5000                                 → 50,000 KB
+2 bhori 5 ana x 135000                       → 312,187.5
+2 bhori 5 ana at ৳1,35,000 per bhori         → ৳3,12,187.50
+8 hours x 5 days                             → 40 h
+৳50 x ৳3                                     → ·
+5 kg x 3 kg                                  → ·
+৳54,000/year per month                       → ·
+12 ft 6 in x 10 ft                           → 125 sq ft
+10x12 ft                                     → 120 sq ft
+10 by 12 ft                                  → 120 sq ft
+Coffee 180 x 5 days x 4 weeks                → 3,600
+1200 sqft x 5500 / 100000                    → 66
+
+== Lengths of time
+2 hours 30 minutes                           → 2 h 30 min
+2 hours 30 minutes × 3                       → 7 h 30 min
+1h30m                                        → 1 h 30 min
+1h 30m                                       → 1 h 30 min
+2 h 30 min × ৳800/hour                       → ৳2,000
+2.5 hours in minutes                         → 150 min
+90 minutes in hours                          → 1.5 h
+1/2 hour                                     → 30 min
+0.1% of 30 days                              → 43 min 12 s
+99.9% of 30 days                             → 29.97 days
+round(1 month in days)                       → 30 days
+seconds in a day                             → 86,400 s
+how many seconds in a day                    → 86,400 s
+hours in a week                              → 168 h
+days in 3 years                              → 1,095 days
+minutes in 2.5 days                          → 3,600 min
+9 am to 5 pm                                 → 8 h
+9 am - 5 pm                                  → 8 h
+10 pm to 6 am                                → 8 h
+9:30 to 18:15                                → 8 h 45 min
+5:30 pm - 9 am                               → ·
+
+== Dates
+today + 2 weeks                              → 18 Dec 2026
+today + 90 days                              → 4 Mar 2027
+today + 10                                   → 14 Dec 2026
+3 days ago                                   → 1 Dec 2026
+5 days later                                 → 9 Dec 2026
+2 weeks from now                             → 18 Dec 2026
+2 weeks from today                           → 18 Dec 2026
+10 days after 5 January 2027                 → 15 Jan 2027
+3 months before 1 March 2027                 → 1 Dec 2026
+31 Jan 2027 + 1 month                        → 28 Feb 2027
+31 February                                  → ·
+16 December - today                          → 12 days
+16/12/2026 - today                           → 12 days
+16/12/2026                                   → 16 Dec 2026
+16-12-2026                                   → 16 Dec 2026
+16.12.2026                                   → 16 Dec 2026
+16/12/26                                     → 16 Dec 2026
+days until 16 December                       → 12 days
+days until 5 January                         → 32 days
+days since 25 December                       → 344 days
+days until sunday                            → 2 days
+weeks until 26 March 2027                    → 16 weeks
+years since 15 March 1990                    → 36.7 years
+15 March 1990 to today                       → 13,413 days
+15 March 1990 to today in years              → 36.7 years
+1 Jan 2026 to 16 Dec 2026                    → 349 days
+days between 1 Jan 2026 and 16 Dec 2026      → 349 days
+friday                                       → 11 Dec 2026
+next friday                                  → 11 Dec 2026
+last friday                                  → 27 Nov 2026
+5 working days from today                    → ·
+fromunix(1446587186)                         → 4 Nov 2015, 03:46
+1733270400 to date                           → 4 Dec 2024, 06:00
+2026-12-04T06:00:00Z                         → 4 Dec 2026, 12:00
+from 1 July 2026 to 30 June 2027             → 364 days
+
+== Clocks
+PST time                                     → 10:00 pm, day before
+New York time                                → 1:00 am
+Time in Madrid                               → 7:00 am
+time in London                               → 6:00 am
+2:30 pm HKT in Berlin                        → 7:30 am
+10 am New York in Dhaka                      → 9:00 pm
+8 pm New York in Dhaka                       → 7:00 am, next day
+15:00 UTC in Dhaka                           → 21:00
+9:00 GMT to Dhaka                            → 15:00
+5 pm + 90 min                                → 6:30 pm
+10:30 + 45 min                               → 11:15
+6 hours from now                             → 6:00 pm
+90 minutes ago                               → 10:30 am
+from 9:30 am to 6:15 pm                      → 8 h 45 min
+9.15 am to 5.30 pm                           → 8 h 15 min
+
+== Lengths, land, gold and weight
+1 mm                                         → 1 mm
+1 meter 20 cm = 120 cm                       → 120 cm
+5 ft 7 in in cm                              → 170.18 cm
+5'7" in cm                                   → 170.18 cm
+5' 7" in cm                                  → 170.18 cm
+6'2" in cm                                   → 187.96 cm
+3/4 inch in mm                               → 19.05 mm
+how many feet in a mile                      → 5,280 ft
+cm in an inch                                → 2.54 cm
+2 picometers                                 → 2 picometers
+20 sq cm                                     → 20 cm²
+30 square inches                             → 30 sq in
+11 sqm                                       → 11 m²
+20 cu cm                                     → 20 cm³
+30 cubic inches                              → 30 in³
+11 cbm                                       → 11 m³
+3 katha in sq ft                             → 2,160 sq ft
+1 bigha in katha                             → 20 katha
+40 ft × 60 ft in katha                       → 3.3333 katha
+5 katha in decimal                           → 8.2645 decimals
+10 decimal in katha                          → 6.05 katha
+1 decimal in sqft                            → 435.6 sq ft
+100 shotok in acre                           → 1 acre
+2 bhori in grams                             → 23.328 g
+8 ana in grams                               → 5.832 g
+2 bhori 4 ana in grams                       → 26.244 g
+5 pounds in kg                               → 2.268 kg
+1 1/2 cups in ml                             → 354.8824 ml
+1 ser in kg                                  → ·
+1 bitcoin in usd                             → ·
+0.5 BTC in USD                               → ·
+5 km + 3 kg                                  → ·
+45 °                                         → 45°
+38 C in F                                    → 100.4°F
+100 fahrenheit in celsius                    → 37.7778°C
+25 degrees celsius in fahrenheit             → 77°F
+100 C in K                                   → 373.15 K
+300 K in C                                   → 26.85°C
+10'x12'                                      → 120 sq ft
+1200 sq ft in m2                             → 111.4836 m²
+-40 c in f                                   → -40°F
+
+== Speed, distance and fuel
+240 km / 60 km/h                             → 4 h
+3 hours at 60 km/h                           → 180 km
+300 km at 60 km/h                            → 5 h
+100 kmh in mph                               → 62.1371 mi/h
+100 km / 8 L                                 → 12.5 km/L
+300 km at 12 km/l                            → 25 L
+72 kg / (1.70 m)^2                           → 24.9135 kg/m²
+
+== Data and code
+3 GB                                         → 3 GB
+4.5 GB in MB                                 → 4,500 MB
+100 Mbps in MB/s                             → 12.5 MB/s
+50 GB / 100 Mbps                             → 1 h 6 min 40 s
+2 GB at 20 Mbps                              → 13 min 20 s
+20 Mbps × 1 hour                             → 9 GB
+10 MB/s × 1 hour                             → 36 GB
+5 GB/day × 30 days                           → 150 GB
+0b110111011                                  → 443
+0o1435343 in hex                             → 0x63AE3
+0xff in decimal                              → 255
+255 in hex                                   → 0xFF
+0xff & 0x0f                                  → 15
+1 << 10                                      → 1,024
+12 pt in px                                  → 16 px
+16 px in rem                                 → 1 rem
+24px / 16px                                  → 1.5
+1 inch in px = 96 px                         → 96 px
+---
+em = 20px                                    → 20 px
+1.2 em in px                                 → 24 px
+---
+---
+ppi = 326                                    → 326
+1 cm in px = 128,35 px                       → 128.3465 px
+---
+
+== Mathematics
+Pi                                           → 3.1416
+E                                            → 2.7183
+sqrt 16                                      → 4
+root 2 (8)                                   → 2.8284
+cbrt 8                                       → 2
+abs(-4)                                      → 4
+log 2 (10)                                   → 3.3219
+log 100                                      → 2
+ln 3                                         → 1.0986
+fact 5                                       → 120
+round 3.45                                   → 3
+ceil 3.76                                    → 4
+floor 2.56                                   → 2
+round(3.14159, 2)                            → 3.14
+round 3.14159 to 2 decimals                  → 3.14
+3.14159 to 2 decimal places                  → 3.14
+sin 45°                                      → 0.70711
+cos 3.45                                     → -0.95282
+tan 8                                        → -6.7997
+arctan 9                                     → 1.4601
+sinh 3                                       → 10.0179
+cosh 9                                       → 4,051.54
+tanh 11                                      → 1
+average of 5, 10 and 15                      → 10
+sum of 5,10,15                               → 30
+square root of 144                           → 12
+cube root of 27                              → 3
+5 squared                                    → 25
+3 cubed                                      → 27
+5 to the power 3                             → 125
+factorial of 5                               → 120
+log of 100                                   → 2
+product of 4 and 5                           → 20
+difference between 100 and 60                → 40
+remainder of 10 / 3                          → ·
+square of 9                                  → 81
+cube of 4                                    → 64
+5 factorial                                  → 120
+subtract 12 from 450                         → 438
+
+== Asked the other way round
+100 dollar = ? taka                          → ৳12,500
+1 mile = km                                  → 1.6093 km
+usd to bdt                                   → ৳125
+dollar to taka                               → ৳125
+$1500/month in taka                          → ৳1,87,500/month
+37 c in f                                    → 98.6°F
+100 f to c                                   → 37.7778°C
+5 ft 7                                       → 67 in
+5'7 in cm                                    → 170.18 cm
+170 cm in feet and inches                    → 5 ft 6.9 in
+4th December                                 → 4 Dec 2026
+1st January 2027                             → 1 Jan 2027
+December 16, 2026                            → 16 Dec 2026
+days from 1 Jan to 4 Dec                     → 337 days
+how many days until 25 December              → 21 days
+days to 25 December                          → 21 days
+2:30 x 5                                     → ·
+what's 8000 / 12                             → 666.6667
+how many taka is $50                         → ৳6,250
+half of 500 = ?                              → 250
+
+== Notes with a figure in them
+$275 for the "Model 227"                     → $275
+Wi-Fi bill 1200                              → 1,200
+Flat 12 rent 15000                           → 15,000
+Room 101 5000                                → 5,000
+iPhone 15 120000                             → 120,000
+Day 1 500                                    → 500
+Rent 15 000                                  → 15,000
+Rice 5kg 325                                 → 325
+Rice 325 5kg                                 → 325
+Rice, oil, eggs 850                          → 850
+Rent 15,000 (paid)                           → 15,000
+Food 8,500 (half paid)                       → 8,500
+Dinner 1,200 on 16 December                  → 1,200
+Paid 5000 to Rahim on Monday                 → 5,000
+Paid 5000 by bKash                           → 5,000
+Lunch at Dhanmondi 1200                      → 1,200
+2 tickets to Dhaka 1500                      → 1,500
+Hosting 1200 for 3 months                    → 1,200
+Total 500                                    → 500
+INV-2026-0042 15000                          → 15,000
+Invoice #4421 ৳25,000                        → ৳25,000
+Room 101 ৳5,000                              → ৳5,000
+Round trip 500 + 200                         → 700
+Pay 5000 later                               → 5,000
+EMI 12000                                    → 12,000
+Loan from Rahim 50000                        → 50,000
+Change 50                                    → 50
+Pay 5000 after Eid                           → 5,000
+Discount 10%                                 → 10%
+2nd floor 12000                              → 12,000
+NID 1234567890123                            → ·
+A4                                           → ·
+H2O                                          → ·
+2FA                                          → ·
+4G                                           → ·
+5G                                           → ·
+Flat 3B rent 18000                           → 18,000
+Print 500 A4 pages at ৳2                     → ৳1,000
+Bill 8000 (paid 5000)                        → 8,000
+Due 22,500 by 15 Dec                         → 22,500
+Working days = 22                            → 22
+10 GB = 3600                                 → 3,600
+
+== Notes with more than one figure
+Lunch 350 dinner 500                         → ·
+Rahim 500, Karim 700                         → ·
+Domain $12, hosting $60                      → ·
+buy 2000 sell 2500                           → ·
+9 to 5                                       → ·
+1200 for 3                                   → ·
+1200 for 3 shirts                            → 1,200
+3 shirts for 1200                            → 1,200
+Eggs 12 150                                  → 150
+Rice 12 500                                  → 500
+12 500                                       → 12,500
+iPhone 15 Pro 120000                         → 120,000
+VPS 4 core 8 GB 2500                         → 2,500
+Order 55 - 1200                              → 1,200
+Page 2 of 5                                  → ·
+Advance 5000 (due 2000)                      → 5,000
+$20 fee 2% in taka                           → ·
+500 taka 5 people                            → ৳500
+500 tk 5 people                              → ৳500
+iPhone 15 Tk 120000                          → ৳1,20,000
+Item A 500 Item B 700                        → ·
+Lunch 350 evening snacks 500                 → ·
+10 to 15 days                                → ·
+Eggs 12 pcs 150                              → 150
+Bus 2 people 90                              → 90
+Flat 500 off on 3000                         → ·
+1500 2300 800                                → ·
+
+== Nothing rather than a guess
+Call Rahim about the website                 → ·
+Phone 01712345678                            → ·
+Phone: 01712-345678                          → ·
+01712 345678                                 → ·
+Call +880 1712-345678                        → ·
+Flat E                                       → ·
+10:30 am meeting                             → ·
+Meeting with Nadia at 4 pm                   → ·
+Server 192.168.0.1                           → ·
+Next 16.2.1                                  → ·
+v2.5.1                                       → ·
+INV-2026-0042                                → ·
+Invoice #4421                                → ·
+Dhaka-1209                                   → ·
+https://www.bikiran.com/pricing              → ·
+16:9                                         → ·
+10-15 days                                   → ·
+10 - 15 days                                 → ·
+5-7%                                         → ·
+৳500-600                                     → ·
+2000 incl 15% VAT                            → ·
+2300 including 15% VAT                       → ·
+1000 excl 15% VAT                            → ·
+100 in usd                                   → ·
+3 business days from today                   → ·
+price 1700 after 15% off                     → ·
+1500 is 25% more than                        → ·
+1500 vs 1200                                 → ·
+Loan 500000 @ 9% for 3 years                 → ·
+5% + 100                                     → ·
+# This is header                             → ·
+// This is comment                           → ·
+---
+100                                          → 100
++8801712345678                               → ·
+---
+price of 5 kg                                → ·
+tax from 1000                                → ·
+more than 500                                → ·
+less than 500                                → ·
+29th February 2026                           → ·
+20-25 people                                 → ·
+Class 9-10                                   → ·
+Budget: 5000-6000                            → ·
+24/7 support                                 → ·
+member since 2019                            → ·
+rent 35000 x 12 + 2 months advance           → ·
+3x = 15                                      → ·
+
+== Lines that use each other
+---
+v = $20                                      → $20
+v2 = 5%                                      → 5%
+v times 7 - v2                               → $133
+v + $10                                      → $30
+---
+---
+Cost: $20 + 56 EUR                           → $82.22
+Discounted: prev - 5% discount               → $78.11
+---
+---
+Line 1: $10                                  → $10
+Line 2: $15                                  → $15
+Result: sum                                  → $25
+---
+---
+Line 1: $10                                  → $10
+Line 2: $20                                  → $20
+Result: average                              → $15
+---
+---
+Design fee = 5,000                           → 5,000
+design fee × 2                               → 10,000
+---
+---
+VAT (5%) = 5% of 2000                        → 100
+2000 + VAT (5%)                              → 2,100
+---
+---
+x = 5                                        → 5
+3 x 4                                        → 12
+x + 2                                        → 7
+---
+---
+a = 5                                        → 5
+b = 7                                        → 7
+2a + 3b                                      → 31
+a(b + 1)                                     → 40
+---
+---
+m = 5                                        → 5
+m × 2                                        → 10
+5 m in cm                                    → 500 cm
+---
+---
+usd = 130                                    → 130
+100 × usd                                    → 13,000
+100 usd in taka                              → ৳12,500
+---
+---
+in = 5                                       → 5
+10 m in cm                                   → 1,000 cm
+---
+---
+Month: 5000                                  → 5,000
+৳850 a month × 12                            → ৳10,200
+today + 1 month                              → 4 Jan 2027
+---
+---
+Net price = 2000                             → 2,000
+VAT = 15%                                    → 15%
+VAT of Net price                             → 300
+VAT on Net price                             → 300
+Net price + VAT                              → 2,300
+Net price - VAT                              → 1,700
+15% VAT on 500                               → 75
+500 + 15% VAT                                → 575
+---
+---
+Rent = 15000                                 → 15,000
+Paid 500 rent                                → 500
+---
+---
+Unit price: ৳450                             → ৳450
+Quantity: 12                                 → 12
+Discount: 10%                                → 10%
+Unit price × Quantity                        → ৳5,400
+Unit price × Quantity - Discount             → ৳4,860
+20% discount on 3500                         → 2,800
+---
+---
+Income = 100000                              → 100,000
+Expenses = 65000                             → 65,000
+Savings = Income - Expenses                  → 35,000
+Savings / Income in %                        → 35%
+Savings is what % of Income                  → 35%
+---
+---
+Year 1 = 1500 + 1250                         → 2,750
+Year 2 = Year 1 + 10%                        → 3,025
+---
+---
+5000                                         → 5,000
+12000                                        → 12,000
+total - 10%                                  → 15,300
+total + 15%                                  → 19,550
+---
+---
+Rice 5 kg x 65                               → 325
+Oil 2 L x 180                                → 360
+Transport 100                                → 100
+total                                        → 785
+---
+---
+Bus 1200                                     → 1,200
+Hotel 3500                                   → 3,500
+Total cost                                   → 4,700
+---
+---
+Rent 15000                                   → 15,000
+Food 8500                                    → 8,500
+Grand total                                  → 23,500
+---
+---
+100                                          → 100
+x 3                                          → 300
+---
+---
+Subtotal = 25000                             → 25,000
+Discount = 10% of Subtotal                   → 2,500
+After discount = Subtotal - Discount         → 22,500
+50% advance = After discount / 2             → 11,250
+---
+
+== Totals
+---
+# Quote                                      → ·
+Design = ৳45,000                             → ৳45,000
+Development = 1.2 lakh taka                  → ৳1,20,000
+Hosting = ৳850 × 12                          → ৳10,200
+Subtotal = sum                               → ৳1,75,200
+VAT = 5% of Subtotal                         → ৳8,760
+Total = Subtotal + VAT                       → ৳1,83,960
+Total in dollars                             → $1,471.68
+---
+---
+Rent 15,000                                  → 15,000
+Food 8,500                                   → 8,500
+Internet 1,200                               → 1,200
+sum                                          → 24,700
++ 5%                                         → 25,935
+---
+---
+Rent 15000                                   → 15,000
+Food 8500                                    → 8,500
+total                                        → 23,500
+Gas 1000                                     → 1,000
+total                                        → 24,500
+---
+---
+Rent - 15000                                 → 15,000
+Food - 8,500                                 → 8,500
+sum                                          → 23,500
+---
+---
+Price = 1000                                 → 1,000
+Tax = 15%                                    → 15%
+Total: Price + Tax                           → 1,150
+Total                                        → 1,150
+---
+---
+Total = ৳500                                 → ৳500
+
+Deposit = 50% of Total                       → ৳250
+Balance = Total - Deposit                    → ৳250
+---
+---
+Total = ৳500                                 → ৳500
+
+# Home                                       → ·
+Rent 15000                                   → 15,000
+Food 8500                                    → 8,500
+total                                        → 23,500
+---
+---
+20% off 3,500                                → 2,800
+50 GB / 100 Mbps                             → 1 h 6 min 40 s
+today + 90 days                              → 4 Mar 2027
+total                                        → 2,800
+---
+---
+Design 2 h 30 min                            → 2 h 30 min
+Meeting 45 min                               → 45 min
+total                                        → 3 h 15 min
+total × ৳800/hour                            → ৳2,600
+---
+---
+Rice 350                                     → 350
+Oil 380                                      → 380
+total                                        → 730
+paid 1000                                    → 1,000
+change 1000 - total                          → 270
+---
+
+== Lists
+---
+1. Rent 15000                                → 15,000
+2. Food 8,500                                → 8,500
+3) Gas 1,080                                 → 1,080
+total                                        → 24,580
+---
+---
+* Rent 15000                                 → 15,000
+* Food 8500                                  → 8,500
+total                                        → 23,500
+---
+---
+• Rent 15000                                 → 15,000
+• Food 8500                                  → 8,500
+total                                        → 23,500
+---
+---
+Groceries                                    → ·
+- milk 120                                   → 120
+- eggs 160                                   → 160
+total                                        → 280
+---
+---
+Salary 50000                                 → 50,000
+- Rent 15000                                 → 35,000
+- Food 8000                                  → 27,000
+---
+---
+Opening balance 5000                         → 5,000
+- Rent 1500                                  → 3,500
+- Food 800                                   → 2,700
++ Salary 20000                               → 22,700
+total                                        → 22,700
+---
+---
+5000                                         → 5,000
+- 1500                                       → 3,500
+× 2                                          → 7,000
+---
+---
+2025: 5000                                   → 5,000
+2026: 7000                                   → 7,000
+total                                        → 12,000
+---
+
+== In Bangla
+৫০০ টাকা + ৫%                                → ৳৫২৫
+১,২০০ টাকা + ১৫%                             → ৳১,৩৮০
+২ লাখ ৫০ হাজার                               → ২,৫০,০০০
+১০০০ ÷ ৪                                     → ২৫০
+১০০০ ভাগ ৪                                   → ২৫০
+১০০০ গুণ ৪                                   → ৪,০০০
+৫০০ যোগ ৩০০                                  → ৮০০
+১০০০ বিয়োগ ৩০০                              → ৭০০
+১২০০ এর ১০%                                  → ১২০
+১২০০ টাকার ১০%                               → ৳১২০
+৩৫০০ টাকায় ১০% ছাড়                         → ৳৩,১৫০
+৫০০ এর অর্ধেক                                → ২৫০
+৫০০ ডলার টাকায়                              → ৳৬২,৫০০
+১০০০০ টাকা ডলারে                             → $৮০
+৫ কেজি চাল ৬৫ টাকা                           → ৳৬৫
+৫ ভরি সোনা                                   → ৫ ভরি
+আজ + ১০ দিন                                  → ১৪ ডিসেম্বর ২০২৬
+৩ দিন আগে                                    → ১ ডিসেম্বর ২০২৬
+৫ দিন পর                                     → ৯ ডিসেম্বর ২০২৬
+---
+ভাড়া ১৫০০০                                  → ১৫,০০০
+খাবার ৮,৫০০ টাকা                             → ৳৮,৫০০
+মোট                                          → ৳২৩,৫০০
+---
+---
+ভাড়া = ১৫০০০                                → ১৫,০০০
+বিদ্যুৎ = ২৩০০                               → ২,৩০০
+ভাড়া + বিদ্যুৎ                              → ১৭,৩০০
+---
+---
+মোট বাজেট = ২ লাখ টাকা                       → ৳২,০০,০০০
+মোট বাজেট / ৪                                → ৳৫০,০০০
+---
+১০০ ডলার কত টাকা                             → ৳১২,৫০০
+১ ভরি কত গ্রাম                               → ১১.৬৬৪ গ্রাম
+৫ কেজি গ্রামে                                → ৫,০০০ গ্রাম
+৩টি শার্ট ৪৫০ টাকা করে                       → ৳১,৩৫০
+৫০০ টাকা ৫ জন                                → ৳৫০০
+১০০০ টাকা ১০% ছাড়ে                          → ৳৯০০
+১০০০-এর ১৫%                                  → ১৫০
+আজ থেকে ৩০ দিন পর                            → ৩ জানুয়ারি ২০২৭
+দুপুরের খাবার ৩৫০ রাতের খাবার ৫০০            → ·
+১০০০ টাকা + ২০% ছাড়                         → ·
+৩ কাঠা কত বর্গফুট                            → ২,১৬০ বর্গফুট
+২ কেজি আলু ৪৫ টাকা করে                       → ৳৯০
+আজ থেকে ৯০ দিন                               → ৪ মার্চ ২০২৭

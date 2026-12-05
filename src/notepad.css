@@ -1,0 +1,286 @@
+/*
+ * How the notepad looks, on a page with a CSS reset or without one.
+ *
+ * Its colours are the page's. Each is read from the property anybody may set, then from the one
+ * Bikiran's pages have, and otherwise it is a part of the colour of the text around the notepad, which
+ * can be read on a light page and on a dark one.
+ */
+.bk-notepad {
+  --_text: var(--notepad-text, var(--bk-color-text, currentColor));
+  --_quiet: var(
+    --notepad-quiet,
+    var(--bk-color-text-muted, color-mix(in srgb, currentColor 65%, transparent))
+  );
+  --_accent: var(--notepad-accent, var(--bk-color-accent, currentColor));
+  --_lit: var(
+    --notepad-lit,
+    var(--bk-color-accent-subtle, color-mix(in srgb, currentColor 10%, transparent))
+  );
+  --_line: var(
+    --notepad-line,
+    var(--bk-color-border-subtle, color-mix(in srgb, currentColor 16%, transparent))
+  );
+  --_ground: var(
+    --notepad-ground,
+    var(--bk-color-surface-raised, color-mix(in srgb, currentColor 4%, transparent))
+  );
+  --_font: var(--notepad-font, var(--bk-font-mono, ui-monospace, monospace));
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 288px;
+
+  /* It answers to its own width and not the window's, because it also stands in a side panel. */
+  container-type: inline-size;
+}
+
+.bk-notepad > * {
+  --_answers: 136px;
+  --_indent: 12px;
+}
+
+@container (min-width: 36rem) {
+  .bk-notepad > * {
+    --_answers: 224px;
+    --_indent: 20px;
+  }
+}
+
+.bk-notepad * {
+  box-sizing: border-box;
+}
+
+/* Behind the answers. */
+.bk-notepad-ground {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: var(--_answers);
+  border-left: 1px solid var(--_line);
+  background-color: var(--_ground);
+}
+
+/* The words typed and the words drawn beneath them are the same letters, and turn at the same places. */
+.bk-notepad-box,
+.bk-notepad-rows {
+  margin: 0;
+  font: 400 16px/32px var(--_font);
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+  text-transform: none;
+}
+
+.bk-notepad-box,
+.bk-notepad-words {
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.bk-notepad-box {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  z-index: 10;
+  width: calc(100% - var(--_answers));
+  height: 100%;
+  border: 0;
+  padding: 16px 8px 16px var(--_indent);
+  overflow: hidden;
+  appearance: none;
+  background: none;
+  outline: none;
+  resize: none;
+
+  /* The letters are clear by their fill, so the caret and the placeholder can still be in its colour. */
+  color: var(--_text);
+  caret-color: var(--_accent);
+  -webkit-text-fill-color: transparent;
+}
+
+.bk-notepad-box::placeholder {
+  color: var(--_quiet);
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+
+.bk-notepad-box::selection {
+  background-color: color-mix(
+    in srgb,
+    var(--notepad-accent, var(--bk-color-accent, Highlight)) 20%,
+    transparent
+  );
+  color: transparent;
+}
+
+.bk-notepad-rows {
+  position: relative;
+  padding-block: 16px;
+}
+
+.bk-notepad-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--_answers);
+  scroll-margin-block: 112px;
+}
+
+.bk-notepad-words {
+  position: relative;
+  min-height: 32px;
+  padding: 0 8px 0 var(--_indent);
+  overflow-x: clip;
+}
+
+.bk-notepad-words > [data-part] {
+  color: var(--_text);
+}
+
+.bk-notepad-words > :is([data-part='plain'], [data-part='quiet']) {
+  color: var(--_quiet);
+}
+
+.bk-notepad-words > [data-part='heading'] {
+  font-weight: 600;
+}
+
+/* How the line goes on, with the key that takes it. */
+.bk-notepad-offer {
+  position: absolute;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  white-space: pre;
+}
+
+.bk-notepad-offer > span {
+  color: var(--_quiet);
+}
+
+.bk-notepad-offer > kbd {
+  margin: 0;
+  border: 1px solid var(--_line);
+  border-radius: 8px;
+  padding: 0 6px;
+  background: var(--bk-color-surface, none);
+  font: 400 12px/20px var(--bk-font-sans, system-ui, sans-serif);
+  color: var(--_quiet);
+}
+
+/* A line's answer. A long one takes two short lines where there is little room, and never makes its row taller. */
+.bk-notepad-answer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  padding: 0 var(--_indent) 0 4px;
+  appearance: none;
+  background: none;
+  outline: none;
+  font: 600 14px/16px var(--_font);
+  color: var(--_accent);
+  text-align: right;
+  transition-property: color, background-color;
+  transition-duration: var(--bk-motion-base, 180ms);
+  transition-timing-function: var(--bk-motion-easing, ease);
+}
+
+@container (min-width: 36rem) {
+  .bk-notepad-answer {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+}
+
+.bk-notepad-answer[data-lit] {
+  background-color: var(--_lit);
+}
+
+.bk-notepad-answer[data-state='copied'] {
+  color: var(--bk-color-success, inherit);
+}
+
+.bk-notepad-answer[data-state='failed'] {
+  color: var(--bk-color-danger, inherit);
+}
+
+.bk-notepad-answer > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Bikiran's pages say when a pointer is in use, and draw no outline then. */
+.bk-notepad-answer:focus-visible:not([data-modality='pointer'] *) {
+  outline: 2px solid var(--_accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .bk-notepad-offer:hover > span {
+    color: var(--_accent);
+  }
+
+  .bk-notepad-answer[data-state='idle']:hover {
+    background-color: var(--_lit);
+  }
+}
+
+/* A touch screen has no Tab key: what is offered is a pill to tap, with room round it for a finger. */
+@media (pointer: coarse) {
+  .bk-notepad-offer::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  .bk-notepad-offer > span {
+    border-radius: 4px;
+    background-color: var(--_lit);
+    line-height: 24px;
+    color: var(--_accent);
+  }
+
+  .bk-notepad-offer > kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-notepad-answer {
+    transition: none;
+  }
+}
+
+/* Heard and not seen. */
+.bk-notepad-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

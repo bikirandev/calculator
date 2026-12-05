@@ -1,0 +1,63 @@
+{
+  "name": "@bikiran/calculator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "description": "A notepad that does the sums: each line answered beside it, in plain words, with money, units, dates and Bangla.",
+  "keywords": [
+    "calculator",
+    "notepad",
+    "natural-language",
+    "math",
+    "units",
+    "currency",
+    "dates",
+    "bangla",
+    "react"
+  ],
+  "license": "MIT",
+  "author": "Bikiran <dev@bikiran.com>",
+  "homepage": "https://www.bikiran.com/calculator",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bikirandev/calculator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bikirandev/calculator/issues"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.ts",
+    "./notepad.css": "./src/notepad.css"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "axe-core": "^4.13.0",
+    "jsdom": "^30.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  }
+}

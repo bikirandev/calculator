@@ -1,0 +1,229 @@
+== How this file reads
+== A line is what somebody has typed, and in square brackets what it is offered to go on with; [] is nothing. Each line is a
+== page of its own, except between two lines of ---, which are one page: there the lines without brackets are above, and each
+== line with brackets is typed below them and rubbed out again. The clock and the rates are those of examples.txt.
+
+== Names given above
+---
+Design = ৳45,000
+Build = 1.2 lakh taka
+Hosting = ৳850 × 12
+Cost = sum
+VAT = 5% of Cost
+Total = Cost + VAT
+T[]
+Tot[al]
+tot[al]
+Des[ign]
+Design + B[uild]
+Design + Build + Ho[sting]
+Grand total = T[otal]
+Cost + V[AT]
+cost + v[at]
+Cost + VAT[]
+(Cost + V[AT]
+5% of C[ost]
+10% off T[otal]
+Total - H[osting]
+Total in do[llars]
+Total in [dollars]
+Total to e[uros]
+12 ho[urs]
+Design 2 = 500 + Bu[ild]
+# Des[]
+// Des[]
+---
+---
+Client website = ৳1,20,000
+Monthly care = ৳3,500
+Client w[ebsite]
+Client website + m[onthly care]
+Client website + Monthly c[are]
+---
+---
+Year 1 = ৳5,00,000
+Year 2 = Year 1 + 10%
+Yea[]
+Year 3 = Y[ear 2]
+---
+---
+Item 1: 700
+Item 2: 900
+Ite[]
+---
+---
+Painting = 18,000
+Already pa[]
+Already paid = P[ainting]
+---
+---
+আয় = ৫০,০০০
+ভাড়া = ১৫,০০০
+বাজার = ১২,০০০
+বাকি = আয় - ভা[ড়া]
+বাকি = আয় - ভাড়া - বা[জার]
+---
+
+== What a figure is of
+500 ri[yal]
+500 ta[ka]
+500 tak[]
+100 do[llars]
+100 doll[ars]
+1 doll[ar]
+100 eu[ros]
+100 rup[ees]
+300 rin[ggit]
+200 dir[ham]
+5 la[kh]
+1.2 la[kh]
+5 cr[]
+5 cro[re]
+2 mil[]
+2 mill[ion]
+3 do[]
+3 doz[en]
+15 tho[usand]
+৳5 la[kh]
+৳1.2 cro[re]
+$2 mi[llion]
+36 ho[urs]
+3 wee[ks]
+3 mon[ths]
+1 mon[th]
+5 yea[rs]
+3 ka[tha]
+2 big[ha]
+2 bh[ori]
+33 deci[mals]
+500 gra[ms]
+5 li[]
+5 lit[res]
+5 gal[]
+5 gall[ons]
+12 x 5 la[kh]
+98.6 fah[renheit]
+37 cel[sius]
+Rent 15 tho[usand]
+1.5 lakh ta[ka]
+15% di[scount]
+
+== What a price is for
+৳800/h[our]
+৳850/mo[nth]
+৳450/d[ay]
+
+== Months
+16 De[cember]
+16 Dec[]
+16 Dece[mber]
+1 Ja[nuary]
+15 Au[gust]
+12 Ma[]
+12 Ju[]
+days until 16 de[cember]
+days between 1 jan and 4 de[cember]
+today to 25 De[cember]
+
+== What an amount is turned into
+500 riyal [in taka]
+500 riyal i[n taka]
+500 riyal in[ taka]
+500 riyal in [taka]
+500 riyal in t[aka]
+500 riyal in taka[]
+500 riyal in taka []
+$20 [in taka]
+$20 in [taka]
+$20 to ta[ka]
+৳50,000 in d[ollars]
+50000 taka in [dollars]
+3 katha [in sq ft]
+3 katha in [sq ft]
+3 katha in s[q ft]
+3 katha in d[ecimals]
+1,200 sq ft in k[atha]
+2 bhori [in grams]
+2 bhori in gr[ams]
+5 ft 7 in [cm]
+5 ft 7 in in [cm]
+170 cm in f[eet]
+10 km in m[iles]
+70 kg in p[ounds]
+98.6 fahrenheit [in °C]
+98.6 fahrenheit in c[elsius]
+30 C in [°F]
+3 days in h[ours]
+3 days in []
+72 hours in d[ays]
+500 GB in []
+255 in h[ex]
+255 in b[inary]
+255 in []
+16 px [in rem]
+16 px in r[em]
+100 Mbps in MB[/s]
+
+== Cities
+10 am New Y[ork]
+10 am new y[ork]
+10 am New York [in Dhaka]
+10 am New York in D[haka]
+10 am new york in d[haka]
+9 pm Dhaka in l[ondon]
+9 pm Dhaka []
+time in L[ondon]
+time in new y[ork]
+time in []
+
+== The ways a line begins
+450 is [what % of ]
+450 is w[hat % of ]
+450 is what [% of ]
+days u[ntil ]
+weeks u[ntil ]
+tim[e in ]
+tod[ay]
+tomo[rrow]
+yest[erday]
+ave[rage]
+
+== In Bangla
+১০০ ডলার [কত টাকা]
+৫০০ রিয়াল [কত টাকা]
+১০০ ডলার কত [টাকা]
+২ ভরি [কত গ্রাম]
+৩ কাঠা [কত বর্গফুট]
+৩ কাঠা কত [বর্গফুট]
+৫০০ টাকা []
+৫০০ টা[কা]
+৩টা[]
+৩ ভরি কত গ্[]
+
+== Nothing rather than a guess
+500 r[]
+5 kg[]
+5 kg []
+5 min[]
+100 USD[]
+500 taka []
+500 GB []
+2000 inc[]
+3000 minu[]
+3000 - 500 di[]
+20% off 3000 + 60 de[]
+Rice 2.5 kg + 4 de[]
+450 di[]
+45 ou[]
+5 po[]
+$20 fe[]
+৳4500 mo[]
+24 inch []
+5 feet []
+Marketing: $5 []
+1 ser in []
+Lunch 350, di[]
+Rahim 500, Ka[]
+Call Rahim about the re[]
+# 500 ri[]
+// 500 ri[]
