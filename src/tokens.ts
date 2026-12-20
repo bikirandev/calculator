@@ -274,17 +274,20 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
       const dayMatch = match(DAY_DMY);
       const four = dayMatch?.[4]?.length === 4;
 
-      if (
-        dayMatch !== null &&
-        (four || dayMatch[2] === '/') &&
-        !/^(?:v|version|next|ip)$/u.test(prev?.text ?? '')
-      ) {
+      if (dayMatch !== null && !/^(?:v|version|next|ip)$/u.test(prev?.text ?? '')) {
         const dayNum = Number(dayMatch[1]);
         const monthNum = Number(dayMatch[3]);
         const yearNum = (four ? 0 : 2000) + Number(dayMatch[4]);
+        const isRead = four || dayMatch[2] === '/';
 
-        if (dayNum >= 1 && dayNum <= 31 && monthNum >= 1 && monthNum <= 12) {
+        if (isRead && dayNum >= 1 && dayNum <= 31 && monthNum >= 1 && monthNum <= 12) {
           pushDay(dayMatch[0], tryDay(yearNum, monthNum - 1, dayNum));
+          continue;
+        }
+
+        // `03/15/2026` and `15-03-26` are dates, though not ones that are read here, and no sums of three figures.
+        if (four ? yearNum >= 1900 && yearNum < 2200 : /(?:^|\D)0\d/u.test(dayMatch[0])) {
+          pushDay(dayMatch[0], null);
           continue;
         }
       }
@@ -387,7 +390,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
           n: value * mult,
           lakh,
           int: integer && extra === 0,
-          id: integer && extra === 0 && typed.length >= 10,
+          id: integer && extra === 0 && typed.length >= 10 && !typed.endsWith('0000'),
           frac: vulgar !== undefined,
         });
         continue;

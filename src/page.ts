@@ -282,6 +282,7 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
   let value: Value | null = null;
   let continuedFrom: Entry | null = null;
   const first = active?.[0];
+  const isBare = lineName === null && active?.length === 1 && first?.type === 'number';
 
   if (active !== null && first !== undefined) {
     const second = active[1];
@@ -328,7 +329,9 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
       value = evaluateTokens([anchor, ...active], page);
       if (value !== null) continuedFrom = prevBlock;
     } else {
-      value = evaluateTokens(active, page, !unlabelled && !isAssign);
+      const isInColumn = isBare && page.prev?.bare === true;
+
+      value = evaluateTokens(active, page, !unlabelled && !isAssign, isAssign || isInColumn);
     }
   }
 
@@ -358,7 +361,7 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
         }
       }
 
-      const entry: Entry = { value, total: page.summed, used: false };
+      const entry: Entry = { value, total: page.summed, bare: isBare, used: false };
 
       if (!tried) page.entries.push(entry);
       page.prev = entry;

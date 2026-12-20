@@ -666,8 +666,12 @@ function quantity(c: Cursor): Value {
   return finishAmount(c, total, terms, lakhFlag(num, undefined, compoundTime), displayUnit);
 }
 
-export function readLine(tokens: readonly Token[], page: Page): Value | null {
-  if (tokens.length === 0 || (tokens.length === 1 && tokens[0]?.id === true)) return null;
+/** Reads a line whole. A long number by itself is an account's or a phone's, unless something says that it `counts`. */
+export function readLine(tokens: readonly Token[], page: Page, counts = false): Value | null {
+  if (tokens.length === 0 || (!counts && tokens.length === 1 && tokens[0]?.id === true)) {
+    return null;
+  }
+
   const c = createCursor(tokens, page);
 
   try {

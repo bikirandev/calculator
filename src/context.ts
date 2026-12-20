@@ -33,6 +33,9 @@ export interface Line {
 export interface Entry {
   readonly value: Value;
   readonly total: boolean;
+
+  /** Its line is a number and nothing else. */
+  readonly bare: boolean;
   used: boolean;
 }
 

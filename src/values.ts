@@ -170,11 +170,24 @@ export function convert(value: Amount, terms: readonly Term[], exact = false): A
   return amount(value.n * ratio(value.terms, terms), terms, extra);
 }
 
+/**
+ * A figure to so many places, a half away from zero. It goes by the digits that a person sees: 185.175 is 185.18,
+ * though the fraction that a computer keeps of it lies a little below.
+ */
+export function rounded(n: number, places: number): number {
+  const [digits = '0', power = '0'] = Math.abs(n).toPrecision(15).split('e');
+  const scaled = Number(`${digits}e${Number(power) + places}`);
+
+  // A computer keeps fifteen digits for certain. Where more are asked for, they are the ones that it has.
+  if (!(scaled < 1e15)) return Number(n.toFixed(places));
+
+  return Math.sign(n) * Number(`${Math.round(scaled)}e-${places}`);
+}
+
 export function roundTo(value: Amount, places: number): Amount {
   if (!Number.isInteger(places) || places < 0 || places > 12) return none();
-  const factor = 10 ** places;
 
-  return amount(Math.round(value.n * factor) / factor, value.terms, {
+  return amount(rounded(value.n, places), value.terms, {
     lakh: value.lakh,
     dp: places,
   });

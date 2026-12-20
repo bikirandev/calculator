@@ -7,7 +7,7 @@
 
 import { BANGLA_MONTHS, wall } from './calendar';
 import { CURRENCY, DAY, known, one, type Term } from './units';
-import { convert, none, scale, shape, type Moment, type Value } from './values';
+import { convert, none, rounded, scale, shape, type Moment, type Value } from './values';
 
 const ENGLISH_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
@@ -29,8 +29,8 @@ function numberFormat(lakh: boolean, min: number, max: number): Intl.NumberForma
 }
 
 function grouped(n: number, decimals: number, lakh: boolean, whole = false): string {
-  const rounded = Number(n.toFixed(decimals));
-  const value = rounded === 0 ? 0 : rounded;
+  const near = rounded(n, decimals);
+  const value = near === 0 ? 0 : near;
   const min = whole && !Number.isInteger(value) ? decimals : 0;
 
   return numberFormat(lakh, min, decimals).format(value);

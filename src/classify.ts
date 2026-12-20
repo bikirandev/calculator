@@ -467,12 +467,14 @@ const isRange = (tokens: readonly Token[]): boolean =>
 
 /**
  * Classify every word once, try reading the line as one sum whole, or resolve it as a strict note.
- * Beside words, or after a `label:`, a range (`20-25 people`) is not a sum.
+ * Beside words, or after a `label:`, a range (`20-25 people`) is not a sum. `counts` says that a long number by itself
+ * is a figure here, and no account's.
  */
 export function evaluateTokens(
   tokens: readonly Token[],
   page: Page,
   labelled = false,
+  counts = false,
 ): Value | null {
   if (
     tokens.length === 0 ||
@@ -495,7 +497,7 @@ export function evaluateTokens(
   }
 
   const expr = tokens.filter((token) => token.role !== 'label' && token.role !== 'counted');
-  const direct = readLine(expr, page);
+  const direct = readLine(expr, page, counts);
 
   if (direct !== null) return direct;
 
