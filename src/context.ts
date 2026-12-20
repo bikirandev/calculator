@@ -2,6 +2,8 @@
  * Public shapes and per-page state shared across the notepad calculator modules.
  */
 
+import type { Names } from './names';
+import type { Tally } from './tally';
 import type { Value } from './values';
 
 export interface Setting {
@@ -41,8 +43,8 @@ export interface Page {
   readonly today: number;
   readonly names: Map<string, Value>;
 
-  /** Lowercase initial character -> raw lowercase names sorted longest-first for fast lookup. */
-  readonly byInitial: Map<string, string[]>;
+  /** The same names in small letters, as they are looked for in a line. */
+  readonly spelled: Names;
 
   /** Canonical name -> exact spelling as last written, in definition order. */
   readonly written: Map<string, string>;
@@ -52,6 +54,9 @@ export interface Page {
 
   /** Answered lines in the current block, cleared on blank lines and headings. */
   readonly entries: Entry[];
+
+  /** What those come to, as far as a line has asked. */
+  tally: Tally;
 
   /** The last line in the current block that only adds the lines above, which `total` means in a sum below it. */
   total: Value | null;

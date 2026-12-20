@@ -262,3 +262,63 @@ describe('with less said of the reader', () => {
     }
   });
 });
+
+describe('a line of any length', () => {
+  // A pasted picture, or a line that somebody sent to stop whoever opens it. Each took seconds, or hours.
+  const letters = 20_000;
+
+  it.each([
+    'a',
+    'a+',
+    '1+',
+    'a1-',
+    'on13-',
+    'a  ',
+    'a.a@',
+    '11,',
+    '111 ',
+    '1.1.',
+    '#1-',
+    '5% of ',
+    '(',
+    '৳',
+    'ক',
+  ])('is done with at once, as one made of %j is', (part) => {
+    const line = part.repeat(Math.ceil(letters / part.length)).slice(0, letters);
+    const began = performance.now();
+
+    for (const page of [line, `${line}:`, `x${line}- =`, `${line} = 5`]) {
+      const [answered] = calculate(page, setting);
+
+      expect(answered?.spans.map((span) => span.text).join('')).toBe(page);
+    }
+
+    expect(performance.now() - began).toBeLessThan(8_000);
+  });
+
+  it('costs a page of names and totals no more for each line the longer it gets', () => {
+    const page = (lines: number) =>
+      Array.from({ length: lines }, (_, at) => (at % 2 === 0 ? `n${at} = ${at}` : 'total')).join('\n');
+    const began = performance.now();
+    const lines = calculate(page(20_000), setting);
+
+    expect(lines[19_999]?.answer).toBe('99,990,000');
+    expect(performance.now() - began).toBeLessThan(8_000);
+  });
+
+  it('finds the longest name that a line has, in either case and whatever comes after it', () => {
+    const page = [
+      'Rent = 100',
+      'Rent total = 250',
+      'ΟΡΟΣ = 3',
+      'rent total + 1',
+      'RENT + 1',
+      'rental 5',
+      'ορος * 2',
+    ].join('\n');
+
+    expect(calculate(page, setting).map((line) => line.answer)).toEqual(
+      ['100', '250', '3', '251', '101', '5', '6'],
+    );
+  });
+});

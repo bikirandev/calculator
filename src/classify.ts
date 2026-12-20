@@ -115,6 +115,9 @@ function classifyTokens(tokens: readonly Token[]): void {
   }
 
   // 1. Leading label before the first figure or sum.
+  const lastFigure = tokens.findLastIndex(
+    (t) => t.type === 'number' || t.type === 'sign' || t.type === 'named',
+  );
   let i = 0;
   let abort = false;
 
@@ -130,10 +133,7 @@ function classifyTokens(tokens: readonly Token[]): void {
       NUMBERING_WORD.test(token.text) &&
       next?.type === 'number' &&
       next.int === true &&
-      tokens.some(
-        (t, idx) =>
-          idx >= i + 2 && (t.type === 'number' || t.type === 'sign' || t.type === 'named'),
-      ) &&
+      lastFigure >= i + 2 &&
       (after?.role === 'unknown' ||
         isFigureStart(tokens, i + 2) ||
         after?.text === ',' ||

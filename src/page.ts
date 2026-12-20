@@ -9,6 +9,8 @@ import { monthOf, wall, weekdayOf } from './calendar';
 import { evaluateTokens } from './classify';
 import type { Entry, Line, Page, Part, Setting, Span } from './context';
 import { print } from './format';
+import { Names } from './names';
+import { Tally } from './tally';
 import { plain, tokenize, type Token } from './tokens';
 import { SCALES, UNITS } from './units';
 import { isTargetToken } from './units-read';
@@ -27,9 +29,49 @@ import {
   WORD_NUMBERS,
 } from './words';
 
-const ASSIGN = /^(\s*)([\p{L}_](?:[\p{L}\p{M}\d _'’().&%]|-(?=\p{L}))*?)(\s*=\s*)(?=\S)/u;
-const LABEL = /^(\s*)([^=:]*[\p{L}][^=:]*?)(\s*:)(?=\s|$)/u;
+const ASSIGNED_NAME = /^[\p{L}_](?:[\p{L}\p{M}\d _'’().&%]|-(?=\p{L}))*$/u;
 const LIST_PREFIX = /^(?:\s*\d+[.):]\s+|\s*•\s+)(?=\S)/u;
+
+/** What names a line, before its `=` or its `:`, and where the rest of the line begins. */
+interface Named {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * What stands before the first `=` or `:` of a line. Found by going to that sign and back, and not by a pattern that
+ * would look for it from every letter: a line may be a pasted picture, and as long as a page.
+ */
+function before(text: string, sign: '=' | ':'): Named | null {
+  const at = text.search(/[=:]/u);
+
+  if (at < 0 || text.charAt(at) !== sign) return null;
+  const typed = text.slice(0, at);
+  const name = typed.trim();
+  const start = typed.length - typed.trimStart().length;
+
+  return name === '' ? null : { name, start, end: at + 1 };
+}
+
+/** `Rent = …`: the name, where one can be, and something behind the sign. */
+function assignmentOf(text: string): Named | null {
+  const named = before(text, '=');
+
+  if (named === null || !ASSIGNED_NAME.test(named.name)) return null;
+  const worth = text.slice(named.end).trimStart();
+
+  return worth === '' ? null : { ...named, end: text.length - worth.length };
+}
+
+/** `Rent: …`, with a letter in it, and a space or nothing behind the sign. */
+function labelOf(text: string): Named | null {
+  const named = before(text, ':');
+
+  return named !== null && /\p{L}/u.test(named.name) && /^(?:\s|$)/u.test(text.charAt(named.end))
+    ? named
+    : null;
+}
 
 const normalizeName = (name: string): string => name.toLowerCase().replace(/\s+/gu, ' ').trim();
 
@@ -63,16 +105,8 @@ function registerName(page: Page, rawName: string, value: Value): void {
   page.written.delete(canonical);
   page.written.set(canonical, rawName.trim());
 
-  for (const variant of lowered === canonical ? [lowered] : [lowered, canonical]) {
-    const initial = variant.charAt(0);
-    const bucket = page.byInitial.get(initial) ?? [];
-
-    if (!bucket.includes(variant)) {
-      bucket.push(variant);
-      bucket.sort((a, b) => b.length - a.length);
-      page.byInitial.set(initial, bucket);
-    }
-  }
+  page.spelled.add(lowered);
+  page.spelled.add(canonical);
 }
 
 const isProtectedLabelName = (name: string): boolean =>
@@ -185,14 +219,19 @@ function buildSpans(
   return found;
 }
 
-function evaluateLine(source: string, page: Page): Line {
+/** Works a line out. One that is only `tried` leaves nothing behind on what the page shares with its copy. */
+function evaluateLine(source: string, page: Page, tried = false): Line {
   page.summed = false;
   const text = plain(source);
   const trimmed = text.trim();
 
   if (trimmed === '' || trimmed.startsWith('#')) {
-    page.entries.length = 0;
-    page.block.clear();
+    if (!tried) {
+      page.entries.length = 0;
+      page.tally = new Tally();
+      page.block.clear();
+    }
+
     page.total = null;
     page.prev = null;
     page.dashed = false;
@@ -211,20 +250,18 @@ function evaluateLine(source: string, page: Page): Line {
   if (leadingEquals !== null) {
     from = leadingEquals[0].length;
   } else {
-    const assignMatch = ASSIGN.exec(text);
+    const assigned = assignmentOf(text);
 
     isAssign =
-      assignMatch !== null &&
-      text.slice(assignMatch[0].length).trim() !== '?' &&
-      !isCalculationPhrase((assignMatch[2] ?? '').trim());
-    const match = isAssign ? assignMatch : LABEL.exec(text);
+      assigned !== null &&
+      text.slice(assigned.end).trim() !== '?' &&
+      !isCalculationPhrase(assigned.name);
+    const named = isAssign ? assigned : labelOf(text);
 
-    if (match !== null) {
-      const start = match[1]?.length ?? 0;
-
-      lineName = match[2] ?? '';
-      pieces.push({ start, end: start + lineName.length, part: 'name' });
-      from = match[0].length;
+    if (named !== null) {
+      lineName = named.name;
+      pieces.push({ start: named.start, end: named.start + lineName.length, part: 'name' });
+      from = named.end;
     }
   }
 
@@ -313,14 +350,17 @@ function evaluateLine(source: string, page: Page): Line {
 
         if (isAssign && canonical === 'em' && isAmount(value)) page.em = value.n;
         else if (isAssign && canonical === 'ppi' && isAmount(value)) page.ppi = value.n;
-        else if (isAssign ? !isReservedOperator(canonical) : !isProtectedLabelName(canonical)) {
+        else if (
+          !tried &&
+          (isAssign ? !isReservedOperator(canonical) : !isProtectedLabelName(canonical))
+        ) {
           registerName(page, lineName, value);
         }
       }
 
       const entry: Entry = { value, total: page.summed, used: false };
 
-      page.entries.push(entry);
+      if (!tried) page.entries.push(entry);
       page.prev = entry;
       page.last = value;
     }
@@ -346,10 +386,11 @@ function blankPage(setting: Setting): Page {
     setting,
     today,
     names: new Map(),
-    byInitial: new Map(),
+    spelled: new Names(),
     written: new Map(),
     block: new Set(),
     entries: [],
+    tally: new Tally(),
     total: null,
     prev: null,
     last: null,
@@ -375,18 +416,10 @@ export interface Tried {
   readonly value: Value | null;
 }
 
-/** Works a line out below a page, on a copy of it, so the page is as it was. */
+/** Works a line out below a page, on a copy of what would change in it, so the page is as it was. */
 export function tryLine(source: string, page: Page): Tried {
-  const copy: Page = {
-    ...page,
-    names: new Map(page.names),
-    byInitial: new Map([...page.byInitial].map(([initial, names]) => [initial, [...names]])),
-    written: new Map(page.written),
-    block: new Set(page.block),
-    entries: page.entries.map((entry) => ({ ...entry })),
-    prev: page.prev === null ? null : { ...page.prev },
-  };
-  const { answer } = evaluateLine(source, copy);
+  const copy: Page = { ...page, prev: page.prev === null ? null : { ...page.prev } };
+  const { answer } = evaluateLine(source, copy, true);
 
   return { answer, value: answer === null ? null : copy.last };
 }

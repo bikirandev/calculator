@@ -73,38 +73,9 @@ import {
 export function gather(page: Page, mean: boolean, alone: boolean): Value {
   page.summed = true;
   if (!mean && !alone && page.total !== null) return page.total;
-  const all: Amount[] = [];
-  const money: Amount[] = [];
-  const plain: Amount[] = [];
-  const shapes = new Set<string>();
+  const { total, count } = page.tally.of(page.entries);
 
-  for (const entry of page.entries) {
-    if (entry.total || entry.used || !isAmount(entry.value)) continue;
-    all.push(entry.value);
-    const kind = shape(entry.value.terms);
-
-    if (kind === '') plain.push(entry.value);
-    else {
-      shapes.add(kind);
-      if (kind === 'money1') money.push(entry.value);
-    }
-  }
-
-  if (all.length === 0) return none();
-  const selected =
-    shapes.size === 0 || (shapes.size === 1 && (money.length > 0 || plain.length === 0))
-      ? all
-      : money.length > 0
-        ? money
-        : plain.length > 0
-          ? plain
-          : none();
-  const first = selected.find((x) => x.terms.length > 0) ?? selected[0] ?? none();
-  let total: Value = amount(0, first.terms, lakhFlag(first, undefined, first.spoken === true));
-
-  for (const item of selected) total = add(total, item, 1);
-
-  if (mean) return isAmount(total) ? { ...total, n: total.n / selected.length } : total;
+  if (mean) return isAmount(total) ? { ...total, n: total.n / count } : total;
   if (alone) page.total = total;
 
   return total;

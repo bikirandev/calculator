@@ -7,6 +7,7 @@
 
 import { calendarDay } from './calendar';
 import type { Page, Part } from './context';
+import { inSmallLetters } from './names';
 import { CURRENCY, lookupUnit, RATES, SCALES } from './units';
 import { moment, type Value } from './values';
 
@@ -83,12 +84,18 @@ const DIGIT_ASIDE =
 const ALWAYS_THEN_WORD = /24\/7(?=\s+\p{L})/uy;
 const ALWAYS = /24\/7(?![\d/.])/uy;
 const EURO_NUMBER = /\d{1,3}(?:\.\d{3})+,\d+(?!\d)/uy;
+/**
+ * Phone numbers, links, addresses, versions and codes. Each of these patterns reads a letter in one way alone, and goes
+ * on from a place for no longer than such a thing can be: it is tried at every word of a line, however long that is.
+ */
 const TEXT_ASIDE =
-  /\+\d{1,4}(?:[- ]\d{2,}){2,}(?![\d-])|\+\d{10,}(?!\d)|(?:https?:\/\/|www\.)\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}(?![\p{L}\d])|v\d+(?:\.\d+)+(?![\p{L}\d.])|#\d[\w-]*(?![\p{L}\d-])|[\p{L}][\p{L}\d]*(?:-[\p{L}\d]*\d[\p{L}\d]*)+(?![\p{L}\d-])/iuy;
+  /\+\d{1,4}(?:[- ]\d{2,}){2,}(?![\d-])|\+\d{10,}(?!\d)|(?:https?:\/\/|www\.)\S+|[\w.+-]{1,64}@[\w.-]{1,255}\.[a-z]{2,63}(?![\p{L}\d])|v\d+(?:\.\d+)+(?![\p{L}\d.])|#\d[\w-]*(?![\p{L}\d-])|[\p{L}][\p{L}\d]*(?:-\p{L}*\d[\p{L}\d]*)+(?![\p{L}\d-])/iuy;
 const CLOCK = /(?:(\d{1,2})(?:[:.](\d{2}))?\s?(am|pm)(?![\p{L}\d])|(\d{1,2}):(\d{2})(?![\d:]))/iuy;
 const GROUPED = /[1-9]\d{0,2}(?: \d{3})+(?!\d)(?:\.\d+)?/uy;
+/** The same where every later group is `000`, and no other follows. */
+const ROUND_GROUPS = /[1-9]\d{0,2}(?: 000)+(?!\d| \d{3}(?!\d))(?:\.\d+)?/uy;
 const NUMBER =
-  /(?:0x[0-9a-f](?:_?[0-9a-f])*|0b[01](?:_?[01])*|0o[0-7](?:_?[0-7])*|(?:(?:\d{1,2}(?:,\d{2})+,\d{3}(?!\d)|\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:_\d+)*)(?:\.\d+)?|\.\d+)(?:e[+-]?\d+(?![\p{L}\d]))?)/iuy;
+  /(?:0x[0-9a-f](?:_?[0-9a-f])*|0b[01](?:_?[01])*|0o[0-7](?:_?[0-7])*|(?:(?:\d{1,2}(?:,\d{2}){1,150},\d{3}(?!\d)|\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:_\d+)*)(?:\.\d+)?|\.\d+)(?:e[+-]?\d+(?![\p{L}\d]))?)/iuy;
 const SQUARED_UNIT = /(?:[ckm]?m|ft|yd)[23](?![\p{L}\d])/uy;
 const TIGHT_ALPHA = /[\p{L}\p{M}]+/uy;
 const ALNUM_WORD = /[\p{L}\p{M}\d_]+(?:-[\p{L}\p{M}\d_]+)*/uy;
@@ -115,15 +122,14 @@ function tryDay(year: number, month: number, day: number): Value | null {
   }
 }
 
-function matchNamed(body: string, at: number, page: Page): string | undefined {
-  return page.byInitial
-    .get(body.charAt(at).toLowerCase())
-    ?.find(
-      (key) =>
-        body.slice(at, at + key.length).toLowerCase() === key &&
-        (!WORD_CHAR.test(key.charAt(key.length - 1)) ||
-          !WORD_CHAR.test(body.charAt(at + key.length))),
-    );
+/** The longest name of the page that stands at a place of a line in small letters, and goes no further there. */
+function matchNamed(small: string, at: number, page: Page): string | undefined {
+  return page.spelled.longest(
+    small,
+    at,
+    (name, end) =>
+      !WORD_CHAR.test(name.charAt(name.length - 1)) || !WORD_CHAR.test(small.charAt(end)),
+  );
 }
 
 function isTightUnitOrCurrency(raw: string, low: string, page: Page): boolean {
@@ -138,6 +144,7 @@ function isTightUnitOrCurrency(raw: string, low: string, page: Page): boolean {
 export function tokenize(text: string, from: number, end: number, page: Page): Token[] {
   const list: Token[] = [];
   const body = end === text.length ? text : text.slice(0, end);
+  const small = page.spelled.isEmpty ? '' : inSmallLetters(body);
   let at = from;
 
   const ch = (i: number): string => body.charAt(i);
@@ -219,7 +226,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
     }
 
     if (
-      page.byInitial.size > 0 &&
+      !page.spelled.isEmpty &&
       !(
         prev !== undefined &&
         prev.end < at &&
@@ -227,7 +234,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
       ) &&
       !LETTER_OR_UNDERSCORE.test(at > from ? ch(at - 1) : '')
     ) {
-      const matched = matchNamed(body, at, page);
+      const matched = matchNamed(small, at, page);
 
       if (matched !== undefined) {
         const canonical = matched.normalize('NFC');
@@ -320,11 +327,8 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
 
     if (isDigit || char === '.') {
       // Spaces group digits only at the start of a sum, or where every later group is `000`.
-      const grouped = isDigit ? match(GROUPED) : null;
       const numMatch =
-        (grouped !== null && (list.length === 0 || /^\d+(?: 000)+(?:\.\d+)?$/u.test(grouped[0]))
-          ? grouped
-          : null) ?? match(NUMBER);
+        (isDigit ? match(list.length === 0 ? GROUPED : ROUND_GROUPS) : null) ?? match(NUMBER);
 
       if (numMatch !== null) {
         const typed = numMatch[0];
@@ -371,7 +375,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
               (endsWord && BANGLA_CLASSIFIER.test(lowLetters)) ||
               SCALES.has(lowLetters) ||
               isTightUnitOrCurrency(rawLetters, lowLetters, page) ||
-              matchNamed(body, nextIndex, page) !== undefined
+              matchNamed(small, nextIndex, page) !== undefined
             )) {
               push('word', match(ALNUM_WORD)?.[0] ?? body.slice(at, endLetters), 'quiet');
               continue;
