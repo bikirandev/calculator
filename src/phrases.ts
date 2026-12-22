@@ -44,6 +44,7 @@ import {
   none,
   percent,
   raise,
+  rounded,
   roundTo,
   scale,
   shape,
@@ -178,7 +179,7 @@ export function afterConversionWord(c: Cursor, left: Value, verb: string): Value
     if (left.type === 'day') {
       const right = primary(c);
 
-      return right.type === 'day' ? dateSpanAmount(right.at - left.at) : none();
+      return right.type === 'day' ? dateSpanAmount(left.at, right.at) : none();
     }
 
     if (isAmount(left)) {
@@ -203,7 +204,8 @@ export function afterConversionWord(c: Cursor, left: Value, verb: string): Value
   return conversion(c, left);
 }
 
-export function percentage(c: Cursor, n: number, leadingNoun?: string): Value {
+/** A percentage, and what it is of. `part` is what it comes to, where the whole is asked for: `120 is 20% on what`. */
+export function percentage(c: Cursor, n: number, leadingNoun?: string, part?: Value): Value {
   let noun = leadingNoun;
   const next = peek(c);
 
@@ -225,11 +227,6 @@ export function percentage(c: Cursor, n: number, leadingNoun?: string): Value {
     if (!isFigureStart(c.list, c.at) && !isWord(c, '-', 'what')) return percent(n, 'off');
   }
 
-  const back = eatSeq(c, 'what', 'is');
-  const whole = power(c);
-
-  if (!isAmount(whole)) return none();
-
   const way =
     prep === 'of'
       ? 'of'
@@ -239,6 +236,10 @@ export function percentage(c: Cursor, n: number, leadingNoun?: string): Value {
           ? 'on'
           : 'of';
   const factor = way === 'of' ? n / 100 : way === 'on' ? 1 + n / 100 : 1 - n / 100;
+  const back = part !== undefined ? eatWord(c, 'what') || none() : eatSeq(c, 'what', 'is');
+  const whole = part ?? power(c);
+
+  if (!isAmount(whole)) return none();
 
   return back && factor === 0
     ? none()
@@ -370,7 +371,7 @@ function applyFn(c: Cursor, name: string, fn: (x: number) => number): Value {
     }
 
     return eatWord(c, ')') || c.at === c.list.length
-      ? amount(Math.round(first.n), first.terms, lakhFlag(first))
+      ? amount(rounded(first.n, 0), first.terms, lakhFlag(first))
       : none();
   }
 
@@ -470,16 +471,18 @@ export function said(c: Cursor): Value {
       const secondDay = eatWord(c, prep === 'from' ? 'to' : 'and') ? primary(c) : none();
 
       return firstDay.type === 'day' && secondDay.type === 'day'
-        ? dateSpanAmount(secondDay.at - firstDay.at, spanUnit)
+        ? dateSpanAmount(firstDay.at, secondDay.at, spanUnit)
         : none();
     }
 
     const back = prep === 'since';
     const target = readDayTarget(c, back ? 'past' : 'future') ?? primary(c);
 
-    return target.type === 'day'
-      ? dateSpanAmount((back ? -1 : 1) * (target.at - c.page.today), spanUnit)
-      : none();
+    if (target.type !== 'day') return none();
+
+    return back
+      ? dateSpanAmount(target.at, c.page.today, spanUnit)
+      : dateSpanAmount(c.page.today, target.at, spanUnit);
   }
 
   const namedDay = tryNamedDay(c, null);

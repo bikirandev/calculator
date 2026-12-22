@@ -5,7 +5,7 @@
 import { monthOf, weekdayOf } from './calendar';
 import type { Token } from './tokens';
 import { banglaCaseOf, CURRENCY, lookupUnit, RATES, SCALES } from './units';
-import { none, PCT_OFF } from './values';
+import { clean, none, PCT_OFF } from './values';
 
 export { PCT_OFF };
 
@@ -18,16 +18,31 @@ export function factorial(x: number): number {
   return product;
 }
 
+/** Half a turn is only nearly pi to a computer, so its sine is a leftover, and nothing. */
+const turned =
+  (fn: (x: number) => number) =>
+  (x: number): number => {
+    const value = fn(x);
+
+    return Math.abs(value) < Math.abs(x) * 1e-15 ? 0 : value;
+  };
+const cosine = turned(Math.cos);
+
 export const FUNCTIONS: ReadonlyMap<string, (x: number) => number> = new Map<
   string,
   (x: number) => number
 >([
-  ...'sqrt cbrt abs round ceil floor sin cos tan sinh cosh tanh'
+  ...'sqrt cbrt abs round exp trunc sinh cosh tanh asin acos atan asinh acosh atanh log2 log10'
     .split(' ')
     .map((name): [string, (x: number) => number] => [name, Math[name as 'sin']]),
   ...'sin cos tan'
     .split(' ')
     .map((name): [string, (x: number) => number] => [`arc${name}`, Math[`a${name}` as 'asin']]),
+  ['ceil', (x) => Math.ceil(clean(x))],
+  ['floor', (x) => Math.floor(clean(x))],
+  ['sin', turned(Math.sin)],
+  ['cos', cosine],
+  ['tan', (x) => (cosine(x) === 0 ? none() : turned(Math.tan)(x))],
   ['ln', Math.log],
   ['log', Math.log10],
   ['fact', factorial],
@@ -35,7 +50,22 @@ export const FUNCTIONS: ReadonlyMap<string, (x: number) => number> = new Map<
   ['root', Math.sqrt],
 ]);
 
-export const KEEPS_UNIT = /^(?:abs|round|ceil|floor)$/u;
+export const KEEPS_UNIT = /^(?:abs|round|ceil|floor|trunc)$/u;
+
+/** Functions that are also a word of a note (`Exp 500`), so they are one only right before a bracket. */
+const BRACKETED_FN = /^(?:exp|trunc)$/u;
+
+export const isFunction = (token: Token, next: Token | undefined): boolean =>
+  FUNCTIONS.has(token.text) &&
+  (!BRACKETED_FN.test(token.text) || (next?.text === '(' && next.start === token.end));
+
+/** Functions that no note has as a word of its own, unlike `log`, `round` and `floor`: `tan 90 deg` has no answer. */
+export const MATH_FN =
+  /^(?:(?:a|arc)?(?:sin|cos|tan)h?|sqrt|cbrt|ln|log2|log10|factorial)$/u;
+
+/** Functions of other calculators, which this one doesn't work out: `gcd(12, 18)`, `sec(1)`. */
+export const OTHER_FN =
+  /^(?:a?(?:sec|csc|cosec|cot|cotan)h?|sqr|sgn|sign|int|frac|fix|gcd|hcf|lcm|pow|power|hypot|mean|mode|var|variance|std|stdev|stddev|n[cp]r|comb|perm|gamma|rand|random)$/u;
 
 export const WORD_NUMBERS: ReadonlyMap<string, number> = new Map(
   'a an one two three four five six seven eight nine ten'
@@ -141,6 +171,6 @@ export const isKnownWord = (token: Token): boolean =>
   isStructural(token.text) ||
   isUnitOrMoney(token.raw, token.text) ||
   SCALES.has(token.text) ||
-  FUNCTIONS.has(token.text) ||
+  (FUNCTIONS.has(token.text) && !BRACKETED_FN.test(token.text)) ||
   monthOf(token.text) >= 0 ||
   weekdayOf(token.text) >= 0;

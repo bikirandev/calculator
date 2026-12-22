@@ -26,9 +26,15 @@ export interface Amount {
   readonly spoken?: boolean | undefined;
   readonly exact?: boolean | undefined;
   readonly span?: boolean | undefined;
+
+  /** The two days that a span lies between, so that its months and years can be counted by the calendar. */
+  readonly between?: readonly [number, number] | undefined;
   readonly asScale?: ScaleInfo | undefined;
   readonly asUnit?: Unit | undefined;
   readonly drop?: boolean | undefined;
+
+  /** The unit of a quantity taken so many times (`25 x 50 kg`), which may as well be a price for it. */
+  readonly packs?: readonly Term[] | undefined;
   readonly each?: boolean | undefined;
   readonly ftIn?: boolean | undefined;
   readonly frac?: boolean | undefined;
@@ -92,7 +98,9 @@ export function amount(n: number, terms: readonly Term[] = [], more: Partial<Amo
 
 /** Drop the unit from quantity×price results once the line finishes without converting them. */
 export const finalize = (value: Value): Value =>
-  isAmount(value) && value.drop ? amount(value.n, [], lakhFlag(value)) : value;
+  isAmount(value) && value.drop
+    ? amount(value.n, [], { ...lakhFlag(value), packs: value.packs })
+    : value;
 
 export function percent(n: number, noun?: string): Percent {
   if (!Number.isFinite(n)) return none();
@@ -163,6 +171,10 @@ export function convert(value: Amount, terms: readonly Term[], exact = false): A
   const to = terms[0]?.unit;
   const extra: Partial<Amount> = { lakh: value.lakh, exact, span: value.span };
 
+  if (value.between !== undefined && terms.length === 1 && (to?.id === 'month' || to?.id === 'year')) {
+    return amount(monthsBetween(value.between, to.id === 'year' ? 12 : 1), terms, extra);
+  }
+
   if (from?.kind === 'heat' && to?.kind === 'heat') {
     return amount(heat(value.n, from.id, to.id), terms, extra);
   }
@@ -184,6 +196,48 @@ export function rounded(n: number, places: number): number {
   return Math.sign(n) * Number(`${Math.round(scaled)}e-${places}`);
 }
 
+/** How many places a figure was typed with, or `null` where it is no such figure: a third, or a long one. */
+function placesOf(n: number): number | null {
+  const [digits = '', power = '0'] = String(Math.abs(n)).split('e');
+  const [whole = '', part = ''] = digits.split('.');
+  const places = part.length - Number(power);
+
+  return whole.length + part.length > 15 || places > 15 ? null : Math.max(0, places);
+}
+
+/**
+ * Two figures added up as on paper. What a computer keeps of 0.3, 0.1 and 0.2 doesn't come to nothing where one is
+ * taken from the other, and a page would show what is left as -2.77556e-17.
+ */
+export function plus(left: number, right: number): number {
+  const sum = left + right;
+  const size = Math.max(Math.abs(left), Math.abs(right));
+
+  if (!Number.isFinite(sum) || (Number.isInteger(left) && Number.isInteger(right))) return sum;
+
+  const ofLeft = placesOf(left);
+  const ofRight = placesOf(right);
+
+  if (ofLeft !== null && ofRight !== null && size < 10 ** (15 - Math.max(ofLeft, ofRight))) {
+    return Number(sum.toFixed(Math.max(ofLeft, ofRight))) || 0;
+  }
+
+  return Math.abs(sum) < size * 1e-12 ? 0 : sum;
+}
+
+/** A figure without what a computer adds to it behind the digits that it keeps for certain: 4.35 × 100 is 435. */
+export const clean = (n: number): number =>
+  Number.isInteger(n) ? n : Number(n.toPrecision(15));
+
+/** What is left of a division: nothing, too, where only a computer's leftover is. */
+export function remainder(left: number, right: number): number {
+  const rest = left % right;
+  const size = Math.abs(right);
+  const near = Math.min(Math.abs(rest), size - Math.abs(rest));
+
+  return near < size * 1e-12 ? 0 : rest;
+}
+
 export function roundTo(value: Amount, places: number): Amount {
   if (!Number.isInteger(places) || places < 0 || places > 12) return none();
 
@@ -193,10 +247,42 @@ export function roundTo(value: Amount, places: number): Amount {
   });
 }
 
-export function dateSpanAmount(ms: number, unit?: Unit): Amount {
-  const days = amount(ms / (DAY * 1000), one(known('day')), { span: true });
+export function dateSpanAmount(from: number, to: number, unit?: Unit): Amount {
+  const days = amount((to - from) / (DAY * 1000), one(known('day')), {
+    span: true,
+    between: [from, to],
+  });
 
   return unit === undefined ? days : convert(days, one(unit));
+}
+
+/** A day so many months on, or the last of that month where it has no such day. */
+function monthsOn(at: number, months: number): number {
+  const from = new Date(at);
+  const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
+  const last = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+
+  return first.setUTCDate(Math.min(from.getUTCDate(), last));
+}
+
+/** How often `step` months fit between two days, and what share of the next ones the rest is. */
+function monthsBetween([from, to]: readonly [number, number], step: number): number {
+  const [start, end] = from <= to ? [from, to] : [to, from];
+  const [first, last] = [new Date(start), new Date(end)];
+  const apart =
+    (last.getUTCFullYear() - first.getUTCFullYear()) * 12 +
+    last.getUTCMonth() -
+    first.getUTCMonth();
+  let whole = Math.floor(apart / step);
+
+  if (monthsOn(start, whole * step) > end) whole -= 1;
+
+  const since = monthsOn(start, whole * step);
+  const count = whole + (end - since) / (monthsOn(start, (whole + 1) * step) - since);
+
+  return from <= to ? count : -count;
 }
 
 export function raise(base: Value, exponent: Value): Value {
@@ -220,7 +306,9 @@ export function subtractValues(left: Value, right: Value): Value {
 }
 
 export function add(left: Value, right: Value, sign: 1 | -1): Value {
-  if (left.type === 'percent' && right.type === 'percent') return percent(left.n + sign * right.n);
+  if (left.type === 'percent' && right.type === 'percent') {
+    return percent(plus(left.n, sign * right.n));
+  }
 
   if (right.type === 'percent') {
     return isAmount(left)
@@ -233,7 +321,7 @@ export function add(left: Value, right: Value, sign: 1 | -1): Value {
   }
 
   if (left.type === 'day') {
-    if (right.type === 'day') return sign === -1 ? dateSpanAmount(left.at - right.at) : none();
+    if (right.type === 'day') return sign === -1 ? dateSpanAmount(right.at, left.at) : none();
 
     return isAmount(right) ? later(left, right, sign) : none();
   }
@@ -268,7 +356,7 @@ export function add(left: Value, right: Value, sign: 1 | -1): Value {
         left.terms[0]?.unit.id !== right.terms[0]?.unit.id),
     );
 
-  return amount(left.n + sign * rightN, terms, {
+  return amount(plus(left.n, sign * rightN), terms, {
     lakh: Boolean(left.lakh || right.lakh),
     spoken,
     drop,
@@ -285,15 +373,7 @@ export function later(day: Day, by: Amount, sign: 1 | -1): Day {
   if ((unit.id === 'month' || unit.id === 'year') && Number.isInteger(by.n)) {
     const months = sign * by.n * (unit.id === 'year' ? 12 : 1);
 
-    if (Math.abs(months) > 1_200_000) return none();
-
-    const from = new Date(day.at);
-    const first = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
-    const last = new Date(
-      Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-
-    return dayAt(first.setUTCDate(Math.min(from.getUTCDate(), last)));
+    return Math.abs(months) > 1_200_000 ? none() : dayAt(monthsOn(day.at, months));
   }
 
   return dayAt(day.at + sign * Math.round((by.n * unit.size) / DAY) * DAY * 1000);
@@ -375,13 +455,15 @@ export function multiply(left: Value, right: Value, way: 1 | -1): Value {
       ({ unit, power }) =>
         power < 0 || unit.kind === 'money' || unit.kind === 'data' || SCREEN_UNIT.test(unit.id),
     );
-    const drop =
-      priced.terms.length > 0 && Boolean(priced.drop || (!keepsUnit && Math.abs(count.n) >= 20));
+    const isMany = Math.abs(count.n) >= 20;
+    const drop = priced.terms.length > 0 && Boolean(priced.drop || (!keepsUnit && isMany));
+    const isPacked = priced.drop ? priced.packs !== undefined && !isMany : count === left;
 
     return amount(count.n * priced.n, priced.terms, {
       lakh: Boolean(left.lakh || right.lakh),
       spoken: !drop && Boolean(priced.spoken) && shape(priced.terms) === 'time1',
       drop,
+      packs: drop && isPacked ? priced.terms : undefined,
     });
   }
 
@@ -528,7 +610,7 @@ export function together(name: string, list: readonly Amount[]): Value {
   );
 
   each.sort((a, b) => a - b);
-  const sum = each.reduce((total, item) => total + item, 0);
+  const sum = each.reduce(plus, 0);
   const mid = (each.length - 1) / 2;
   const n =
     name === 'max'

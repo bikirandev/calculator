@@ -84,7 +84,7 @@ Each line comes back with its `answer`, or `null` where there is none, and its `
 
 - **Names.** `Rent = 1,500` gives the line a name, and the lines below can use it.
 - **Totals.** `total` adds the lines above it, up to a blank line or a heading.
-- **Going on.** A line that starts with `+`, `-`, `×` or `/` goes on from the answer above.
+- **Going on.** A line that starts with `+`, `-`, `×` or `/` goes on from the answer above. Under a `total`, it changes that total.
 - **Notes.** A line it can't work out has no answer, so headings, reminders and phone numbers can stand between the sums.
 
 [examples.txt](src/examples.txt) has about 800 lines with the answer to each. If it gets one of yours wrong, [open an issue](https://github.com/bikirandev/calculator/issues) with the line and the answer you expected.

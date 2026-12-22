@@ -219,6 +219,15 @@ function buildSpans(
   return found;
 }
 
+/** How many amounts the block's sum is made of. */
+function amountsAbove(page: Page): number {
+  try {
+    return page.tally.of(page.entries).count;
+  } catch {
+    return 1;
+  }
+}
+
 /** Works a line out. One that is only `tried` leaves nothing behind on what the page shares with its copy. */
 function evaluateLine(source: string, page: Page, tried = false): Line {
   page.summed = false;
@@ -361,9 +370,27 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
         }
       }
 
-      const entry: Entry = { value, total: page.summed, bare: isBare, used: false };
+      // A line that goes on from the sum of the lines above stands for all of them from here on.
+      const isOnTotal = continuedFrom !== null && continuedFrom.value === page.total;
+      const carries = isOnTotal && continuedFrom?.total === true;
+      const entry: Entry = {
+        value,
+        total: !carries && (page.summed || continuedFrom?.total === true),
+        stands: carries ? amountsAbove(page) : (continuedFrom?.stands ?? 1),
+        bare: isBare,
+        used: false,
+      };
 
-      if (!tried) page.entries.push(entry);
+      if (isOnTotal) page.total = value;
+      if (!tried) {
+        if (carries) {
+          page.entries.length = 0;
+          page.tally = new Tally();
+        }
+
+        page.entries.push(entry);
+      }
+
       page.prev = entry;
       page.last = value;
     }

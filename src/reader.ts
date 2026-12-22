@@ -62,6 +62,7 @@ import {
   percent,
   raise,
   rateFor,
+  remainder,
   shape,
   share,
   subtractValues,
@@ -98,6 +99,14 @@ function statement(c: Cursor): Value {
   });
 
   if (whatPct !== null) return whatPct;
+
+  // `120 is 20% on what`, the other way round from `20% on what is 120`.
+  if (c.list.length > 1 && c.list[c.list.length - 1]?.text === 'what') {
+    const part = sum(c);
+    const share = eatWord(c, 'is') ? take(c, 'number').n : undefined;
+
+    return share !== undefined && eatPercent(c) ? percentage(c, share, undefined, part) : none();
+  }
 
   if (!eatSeq(c, 'what', 'is')) eatSeq(c, 'how', 'much', 'is');
 
@@ -441,8 +450,10 @@ function product(c: Cursor): Value {
 
       left =
         isAmount(left) && isAmount(right) && right.n !== 0
-          ? amount(left.n % right.n, left.terms, lakhFlag(left))
+          ? amount(remainder(left.n, right.n), left.terms, lakhFlag(left))
           : none();
+    } else if (prevToken?.type === 'number' && isPlain(left) && isWord(c, 'pi')) {
+      left = multiply(left, power(c), 1);
     } else if (isTightNamed(c)) {
       left = multiply(left, take(c).value ?? none(), 1);
     } else if (
@@ -477,7 +488,7 @@ export function power(c: Cursor): Value {
       return inner.type === 'percent'
         ? percent(-inner.n, inner.noun)
         : isAmount(inner)
-          ? amount(-inner.n, inner.terms, inner)
+          ? amount(-inner.n, inner.terms, { ...inner, between: undefined })
           : none();
     }
 

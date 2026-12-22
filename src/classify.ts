@@ -16,18 +16,21 @@ import {
   CONVERT_WORD,
   COUNT_WORD,
   FRACTION_WORDS,
-  FUNCTIONS,
+  AGGREGATE,
   isActionWord,
+  isFunction,
   isKnownWord,
   isStructural,
   isTrailingOpWord,
   isUnitOrMoney,
   isValueStarter,
   LABEL_TIE_WORD,
+  MATH_FN,
   MULTIPLIERS,
   NOW_WORD,
   NUMBERING_WORD,
   OPERATOR_WORD,
+  OTHER_FN,
   PCT_WORD,
   TOTAL_WORD,
   UNTIL_WORD,
@@ -91,7 +94,7 @@ function classifyTokens(tokens: readonly Token[]): void {
         (tokens[i - 1]?.type === 'number' ||
           (next?.type === 'number' && BINARY_OP.test(tokens[i - 1]?.text ?? '')));
       const fnOrPhrase =
-        (FUNCTIONS.has(t) && (isFigureStart(tokens, i + 1) || next?.text === 'of')) ||
+        (isFunction(token, next) && (isFigureStart(tokens, i + 1) || next?.text === 'of')) ||
         ((t === 'square' || t === 'cube') && /^(?:root|of)$/u.test(next?.text ?? '')) ||
         (t === 'cube' && next === undefined && tokens[i - 1]?.type === 'number') ||
         (t === 'change' && next?.text === 'from') ||
@@ -293,6 +296,55 @@ interface NoteItem {
   readonly count: boolean;
 }
 
+/**
+ * A line that asks for something this doesn't work out: `45 halved`, or `gcd(12, 18)`, a function that isn't one here
+ * right before a bracket with only figures in it. Its words would go as a note's, and leave a figure that isn't the
+ * answer.
+ */
+const isBeyond = (tokens: readonly Token[]): boolean =>
+  tokens.some((token, at) => {
+    if (token.type !== 'word') return false;
+    if (/^(?:halved|doubled|tripled)$/u.test(token.text)) {
+      const before = tokens[at - 1];
+
+      return (
+        before?.type === 'number' ||
+        (before?.type === 'word' && isUnitOrMoney(before.raw, before.text))
+      );
+    }
+
+    if (!OTHER_FN.test(token.text)) return false;
+    if (tokens[at + 1]?.text !== '(' || tokens[at + 1]?.start !== token.end) return false;
+
+    let end = at + 2;
+
+    while (tokens[end]?.type === 'number' || /^[-+,]$/u.test(tokens[end]?.text ?? '')) end += 1;
+
+    const after = tokens[end + 1];
+
+    return tokens[end]?.text === ')' && (after === undefined || after.type === 'mark');
+  });
+
+/** Words that ask for a sum which the reader could not do, so that no figure beside them is the answer. */
+const asksForMore = (tokens: readonly Token[]): boolean =>
+  tokens.some(({ text, type }, at) => {
+    if (type !== 'word') return false;
+
+    const before = tokens[at - 1];
+    const after = tokens[at + 1];
+
+    return (
+      (AGGREGATE(text) && after?.type === 'number' && tokens[at + 2]?.type === 'number') ||
+      (text === 'what' && /^(?:of|off|on)$/u.test(before?.text ?? '')) ||
+      (MATH_FN.test(text) && isFigureStart(tokens, at + 1)) ||
+      (text === 'log' && after?.text === '(') ||
+      (text === 'and' &&
+        before?.type === 'number' &&
+        /^(?:a|an|one)$/u.test(after?.text ?? '') &&
+        FRACTION_WORDS.has(tokens[at + 2]?.text ?? ''))
+    );
+  });
+
 /** A note's answer: the one figure on a line of words that can be its amount, or none where two could be. */
 function resolveNote(tokens: readonly Token[], page: Page): Value | null {
   const items: NoteItem[] = [];
@@ -487,6 +539,8 @@ export function evaluateTokens(
     return null;
   }
 
+  if (isBeyond(tokens)) return null;
+
   classifyTokens(tokens);
 
   if (
@@ -509,5 +563,5 @@ export function evaluateTokens(
     if (half !== null) return half;
   }
 
-  return resolveNote(tokens, page);
+  return asksForMore(tokens) ? null : resolveNote(tokens, page);
 }

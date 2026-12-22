@@ -34,6 +34,9 @@ export interface Entry {
   readonly value: Value;
   readonly total: boolean;
 
+  /** How many of the block's amounts it stands for: more than one where it goes on from their total. */
+  readonly stands: number;
+
   /** Its line is a number and nothing else. */
   readonly bare: boolean;
   used: boolean;
