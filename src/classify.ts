@@ -10,7 +10,14 @@ import type { Page } from './context';
 import { readFragment, readLine } from './reader';
 import type { Token, TokenRole } from './tokens';
 import { CURRENCY, currencyNamed, isKnownTarget, isTargetPrefix, SCALES } from './units';
-import { isFigureStart, isNamedDayStart, isTargetToken, zoneSpan } from './units-read';
+import {
+  exchangeRate,
+  isFigureStart,
+  isNamedDayStart,
+  isTargetAt,
+  unitOfTwo,
+  zoneSpan,
+} from './units-read';
 import { isAmount, isMoney, isPlain, type Amount, type Value } from './values';
 import {
   CONVERT_WORD,
@@ -38,7 +45,7 @@ import {
 } from './words';
 
 const TRAILING_OP_MARKS = /^(?:[-+*/^(&|]|<<|>>)$/u;
-const BINARY_OP = /^(?:[-+*/x]|plus|minus|times|at|for)$/u;
+const BINARY_OP = /^(?:[-+*/x]|plus|minus|times|and|at|for)$/u;
 
 const isValueWord = (raw: string, text: string): boolean =>
   isValueStarter(text) || isUnitOrMoney(raw, text) || monthOf(text) >= 0 || weekdayOf(text) >= 0;
@@ -51,6 +58,10 @@ const markQuiet = (token: Token | undefined, role: TokenRole): void => {
     token.part = 'quiet';
   }
 };
+
+/** What is paid or kept in: `500 in cash`, `200 in the bank`. A pipe is `12 in long`. */
+const NOT_INCHES =
+  /^(?:cash|advance|instal?lments|total|all|full|hand|bank|part|person|stock|store|savings)$/u;
 
 /** Mark baseline role, leading labels, mid-sum labels after binary operators, and counted words. */
 function classifyTokens(tokens: readonly Token[]): void {
@@ -83,6 +94,12 @@ function classifyTokens(tokens: readonly Token[]): void {
         continue;
       }
 
+      if (next !== undefined && unitOfTwo(tokens, i) !== undefined) {
+        token.role = 'value';
+        next.role = 'value';
+        continue;
+      }
+
       const pct = tokens[i + 2];
       const pctNoun =
         (t === 'discount' || (!isKnownWord(token) && !WORD_NUMBERS.has(t))) &&
@@ -95,7 +112,7 @@ function classifyTokens(tokens: readonly Token[]): void {
           (next?.type === 'number' && BINARY_OP.test(tokens[i - 1]?.text ?? '')));
       const fnOrPhrase =
         (isFunction(token, next) && (isFigureStart(tokens, i + 1) || next?.text === 'of')) ||
-        ((t === 'square' || t === 'cube') && /^(?:root|of)$/u.test(next?.text ?? '')) ||
+        ((t === 'square' || t === 'cube') && /^(?:root|of|\()$/u.test(next?.text ?? '')) ||
         (t === 'cube' && next === undefined && tokens[i - 1]?.type === 'number') ||
         (t === 'change' && next?.text === 'from') ||
         (t === 'e' && (next?.text === '^' || tokens[i - 1]?.type === 'mark')) ||
@@ -118,9 +135,16 @@ function classifyTokens(tokens: readonly Token[]): void {
   }
 
   // 1. Leading label before the first figure or sum.
-  const lastFigure = tokens.findLastIndex(
-    (t) => t.type === 'number' || t.type === 'sign' || t.type === 'named',
-  );
+  let lastFigure = -1;
+
+  tokens.forEach((token, at) => {
+    if (token.type === 'number') {
+      token.counts = tokens[at + 1]?.role === 'unknown';
+      token.apart = tokens[at - 1]?.role === 'unknown';
+    }
+    if (token.type === 'number' || token.type === 'sign' || token.type === 'named') lastFigure = at;
+  });
+
   let i = 0;
   let abort = false;
 
@@ -132,7 +156,7 @@ function classifyTokens(tokens: readonly Token[]): void {
     const after = tokens[i + 2];
 
     if (
-      token.type === 'word' &&
+      (token.type === 'word' || token.type === 'named') &&
       NUMBERING_WORD.test(token.text) &&
       next?.type === 'number' &&
       next.int === true &&
@@ -195,6 +219,25 @@ function classifyTokens(tokens: readonly Token[]): void {
     const token = tokens[k];
 
     if (token === undefined) continue;
+
+    // `Paid 500 in cash` gives a way of paying, not a length in inches.
+    const following = tokens[k + 1];
+
+    if (
+      token.text === 'in' &&
+      prev?.type === 'number' &&
+      following?.type === 'word' &&
+      (NOT_INCHES.test(following.text) ||
+        OTHER_MEASURE.test(following.text) ||
+        monthOf(following.text) >= 0 ||
+        (following.role === 'unknown' && (prev.n ?? 0) >= 100))
+    ) {
+      markQuiet(token, 'counted');
+      markQuiet(following, 'counted');
+      prev = following;
+      k += 1;
+      continue;
+    }
 
     // A bracket that opens a sum, not one beside a figure: `(tea 20 + cake 45) x 3`, never `8000 (paid 5000)`.
     const before = tokens[k - 2];
@@ -296,33 +339,74 @@ interface NoteItem {
   readonly count: boolean;
 }
 
-/**
- * A line that asks for something this doesn't work out: `45 halved`, or `gcd(12, 18)`, a function that isn't one here
- * right before a bracket with only figures in it. Its words would go as a note's, and leave a figure that isn't the
- * answer.
- */
+/** Measures that would otherwise be read as the words of a note, or the start of another unit. */
+const OTHER_MEASURE =
+  /^(?:k?cal(?:orie)?s?|[kmgt]?j|(?:kilo|mega)?joules?|[kmgt]?wh|btu|[kmgt]?w|(?:kilo|mega)?watts?|hp|horsepower|psi|m?bars?|[khm]?pa|(?:kilo|mega)?pascals?|atm|torr|mmhg|[mk]?ah?|(?:milli)?amp(?:ere)?s?|[mk]?v|(?:milli|kilo)?volts?|ohms?|[kmgt]?hz|(?:kilo|mega|giga)?hertz|k?n|(?:kilo)?newtons?|lbf|kgf|dynes?)$/u;
+
+function missingMeasure(left: Token | undefined, right: Token | undefined): boolean {
+  if (left?.type !== 'word' || right?.type !== 'word') return false;
+  const from = OTHER_MEASURE.test(left.text);
+  const to = OTHER_MEASURE.test(right.text);
+
+  return (
+    (from && (to || isUnitOrMoney(right.raw, right.text))) ||
+    (to && isUnitOrMoney(left.raw, left.text))
+  );
+}
+
+/** An unsupported operation must not leave its arguments behind as the answer. */
 const isBeyond = (tokens: readonly Token[]): boolean =>
   tokens.some((token, at) => {
     if (token.type !== 'word') return false;
-    if (/^(?:halved|doubled|tripled)$/u.test(token.text)) {
-      const before = tokens[at - 1];
+    const before = tokens[at - 1];
+    const next = tokens[at + 1];
+    const t = token.text;
 
+    if (CONVERT_WORD.test(t) && missingMeasure(before, next)) {
+      return !(next?.text === 'a' && tokens[at + 2]?.type === 'word');
+    }
+    if (/^(?:halved|doubled|tripled)$/u.test(t)) {
       return (
         before?.type === 'number' ||
         (before?.type === 'word' && isUnitOrMoney(before.raw, before.text))
       );
     }
 
-    if (!OTHER_FN.test(token.text)) return false;
-    if (tokens[at + 1]?.text !== '(' || tokens[at + 1]?.start !== token.end) return false;
+    if (before?.type === 'number' || before?.type === 'named') {
+      if (t === 'e' || (/^(?:choose|p|c)$/u.test(t) && isFigureStart(tokens, at + 1))) return true;
+    }
+    if (t === 'square' || t === 'cube') return next?.type === 'number' || next?.type === 'named';
+    if (
+      OTHER_FN.test(t) &&
+      (next?.text === '(' ||
+        (isFigureStart(tokens, at + 1) &&
+          (/^(?:gcd|hcf|lcm|hypot|ratio)$/u.test(t) ||
+            /^(?:and|by|,)$/u.test(tokens[at + 2]?.text ?? ''))))
+    ) {
+      return true;
+    }
+    if (next?.text !== '(' || next.start !== token.end || isFunction(token, next) || isStructural(t)) {
+      return false;
+    }
 
+    // `2 * foo(5)` and `10-foo(5)` ask for a function, `Tea 20 + cake(2)` has a remark.
+    if (before?.type === 'mark' && (before.end === token.start || '*/^'.includes(before.text))) {
+      return true;
+    }
+    if (!/^(?:\p{L}|.*\d)$/u.test(t)) return false;
+
+    // `Lunch(5) 500` and `Delivery(3 boxes) 100` have a price of their own.
     let end = at + 2;
 
-    while (tokens[end]?.type === 'number' || /^[-+,]$/u.test(tokens[end]?.text ?? '')) end += 1;
-
+    while (tokens[end]?.type === 'number' || tokens[end]?.type === 'word') end += 1;
     const after = tokens[end + 1];
 
-    return tokens[end]?.text === ')' && (after === undefined || after.type === 'mark');
+    return (
+      tokens[end]?.text !== ')' ||
+      after === undefined ||
+      after.type === 'mark' ||
+      (after.text !== 'at' && OPERATOR_WORD.test(after.text))
+    );
   });
 
 /** Words that ask for a sum which the reader could not do, so that no figure beside them is the answer. */
@@ -334,7 +418,8 @@ const asksForMore = (tokens: readonly Token[]): boolean =>
     const after = tokens[at + 1];
 
     return (
-      (AGGREGATE(text) && after?.type === 'number' && tokens[at + 2]?.type === 'number') ||
+      (AGGREGATE(text) &&
+        (after?.text === '(' || (after?.type === 'number' && tokens[at + 2]?.type === 'number'))) ||
       (text === 'what' && /^(?:of|off|on)$/u.test(before?.text ?? '')) ||
       (MATH_FN.test(text) && isFigureStart(tokens, at + 1)) ||
       (text === 'log' && after?.text === '(') ||
@@ -344,6 +429,9 @@ const asksForMore = (tokens: readonly Token[]): boolean =>
         FRACTION_WORDS.has(tokens[at + 2]?.text ?? ''))
     );
   });
+
+/** `5 lakh rent 20 thousand` has two amounts, where `2 dozen eggs 240` has a count and a price. */
+const isThousands = (token: Token): boolean => (SCALES.get(token.text)?.size ?? 0) >= 1000;
 
 /** A note's answer: the one figure on a line of words that can be its amount, or none where two could be. */
 function resolveNote(tokens: readonly Token[], page: Page): Value | null {
@@ -414,7 +502,7 @@ function resolveNote(tokens: readonly Token[], page: Page): Value | null {
             found.value.n > 0 &&
             afterWords > endIdx &&
             (tokens[afterWords]?.type !== 'number' ||
-              i === 0 ||
+              (i === 0 && !tokens.slice(i, endIdx).some(isThousands)) ||
               COUNT_WORD.test(next?.text ?? '') ||
               (prev?.type === 'word' && prev.text === 'for')),
         });
@@ -439,7 +527,7 @@ function resolveNote(tokens: readonly Token[], page: Page): Value | null {
 
   if (
     currencies.size > 1 &&
-    [...currencies].some((code) => page.setting.rates[code] === undefined)
+    [...currencies].some((code) => exchangeRate(page, code) === undefined)
   ) {
     return null;
   }
@@ -460,7 +548,7 @@ function resolveNote(tokens: readonly Token[], page: Page): Value | null {
     const blocked =
       (t === 'at' ? nextIsFig : OPERATOR_WORD.test(t)) ||
       (CONVERT_WORD.test(t) &&
-        (isTargetToken(tokens[i + 1]) || (t === 'to' && i > 0 && nextIsFig))) ||
+        (isTargetAt(tokens, i + 1) || (t === 'to' && i > 0 && nextIsFig))) ||
       (LABEL_TIE_WORD.test(t) && (nextIsFig || t === 'of' || t === 'than')) ||
       ((t === 'on' || UNTIL_WORD.test(t)) && nextIsFig) ||
       ((items.length !== 1 || hasOtherValue) && (t === 'off' || isActionWord(t)));
@@ -517,6 +605,81 @@ const isRange = (tokens: readonly Token[]): boolean =>
     );
   });
 
+/** `Room 203, floor 2` gives a location. A ticket after a seat number can still be its price. */
+function onlyAddress(tokens: readonly Token[]): boolean {
+  if (tokens.length < 4) return false;
+  let at = 0;
+
+  while (at < tokens.length) {
+    if (!/^(?:room|floor|flat|house|road|plot|sector|block)$/u.test(tokens[at]?.text ?? '')) {
+      return false;
+    }
+    if (!tokens[at + 1]?.int) return false;
+    at += tokens[at + 2]?.text === ',' ? 3 : 2;
+  }
+
+  return true;
+}
+
+/** Only after the usual readings fail, try a count, unit or place as the label of a sum. */
+function readLabelledSum(tokens: readonly Token[], expr: readonly Token[], page: Page): Value | null {
+  const [first, unit] = expr;
+  let at = 0;
+
+  if (first?.type === 'number') {
+    // A price after `Buy 5 eggs` or `12-month plan`. An `each` price was already tried above.
+    if (
+      first === tokens[1] &&
+      /^(?:buy|bought|get|got)$/u.test(tokens[0]?.text ?? '') &&
+      first.int && (first.n ?? 0) < 100 &&
+      tokens[2]?.role === 'counted'
+    ) {
+      at = 1;
+    } else if (
+      unit?.type === 'word' &&
+      isUnitOrMoney(unit.raw, unit.text) &&
+      !CURRENCY.has(unit.text) &&
+      tokens[tokens.indexOf(unit) + 1]?.role === 'counted'
+    ) {
+      at = 2;
+    }
+  }
+
+  while (expr[at]?.type === 'word' && !isFigureStart(expr, at)) {
+    const word = expr[at];
+
+    if (word === undefined || isNamedDayStart(expr, at)) return null;
+    const zone = zoneSpan(expr, at);
+
+    if (zone !== null) {
+      at += zone.count;
+      continue;
+    }
+
+    if (isStructural(word.text) || CURRENCY.has(word.text)) return null;
+    at += 1;
+  }
+
+  const last = expr[at - 1];
+
+  // `Dhaka - 500` is an item and its price, as `Rent - 500` is.
+  if (last?.type === 'word' && expr[at]?.text === '-' && spaced(expr[at] ?? last, expr[at + 1])) at += 1;
+
+  const figure = expr[at];
+
+  if (at === 0 || !isFigureStart(expr, at) || isNamedDayStart(expr, at) || isRange(expr)) return null;
+
+  // The 1 of `Year 1 + 10%` says which year.
+  if (NUMBERING_WORD.test(last?.text ?? '') && figure?.int && (figure.n ?? 0) < 100) return null;
+  const result = readLine(expr.slice(at), page);
+
+  // A second measure is no clearer a price than the first.
+  if (result === null || (first?.type === 'number' && !isPlain(result) && !isMoney(result))) return null;
+  for (let i = 0; i < at; i += 1) markQuiet(expr[i], 'label');
+
+  return result;
+}
+
 /**
  * Classify every word once, try reading the line as one sum whole, or resolve it as a strict note.
  * Beside words, or after a `label:`, a range (`20-25 people`) is not a sum. `counts` says that a long number by itself
@@ -539,7 +702,7 @@ export function evaluateTokens(
     return null;
   }
 
-  if (isBeyond(tokens)) return null;
+  if (isBeyond(tokens) || onlyAddress(tokens)) return null;
 
   classifyTokens(tokens);
 
@@ -551,6 +714,8 @@ export function evaluateTokens(
   }
 
   const expr = tokens.filter((token) => token.role !== 'label' && token.role !== 'counted');
+
+  if (expr.some((token) => token.type === 'named' && token.value === undefined)) return null;
   const direct = readLine(expr, page, counts);
 
   if (direct !== null) return direct;
@@ -563,5 +728,8 @@ export function evaluateTokens(
     if (half !== null) return half;
   }
 
-  return asksForMore(tokens) ? null : resolveNote(tokens, page);
+  if (asksForMore(tokens)) return null;
+  const note = resolveNote(tokens, page);
+
+  return note ?? readLabelledSum(tokens, expr, page);
 }

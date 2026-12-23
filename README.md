@@ -55,6 +55,8 @@ Undo works on both. `Notepad` also takes a `label`, a `placeholder`, a `describe
 
 The engine is plain JavaScript, so it also runs on a server or in a script.
 
+It runs in Node 16.6 and later, and in Chrome and Edge 92, Firefox 90 and Safari 15.4 and later. The notepad's tints need Chrome and Edge 111, Firefox 113 or Safari 16.2. Without them it still works.
+
 ```js
 import { calculate } from '@bikiran/calculator';
 
@@ -83,24 +85,27 @@ Each line comes back with its `answer`, or `null` where there is none, and its `
 | `১,২০০ টাকা + ১৫%` | ৳১,৩৮০ |
 
 - **Names.** `Rent = 1,500` gives the line a name, and the lines below can use it.
-- **Totals.** `total` adds the lines above it, up to a blank line or a heading.
+- **Totals.** `total` adds the lines above it, up to a blank line or a heading. Where one of them is a sum it can't work out, the total has no answer either.
 - **Going on.** A line that starts with `+`, `-`, `×` or `/` goes on from the answer above. Under a `total`, it changes that total.
 - **Notes.** A line it can't work out has no answer, so headings, reminders and phone numbers can stand between the sums.
+- **Rounding.** An answer shows up to four decimals, or two from a thousand up. So `1000.001` shows as 1,000. Small fractions can show more places.
+- **Angles.** `sin 30` takes radians. `sin 30 deg` takes degrees.
+- **Comments.** It skips what follows `//` on a line. For whole division, write `floor(10 / 3)`.
 
-[examples.txt](src/examples.txt) has about 800 lines with the answer to each. If it gets one of yours wrong, [open an issue](https://github.com/bikirandev/calculator/issues) with the line and the answer you expected.
+[examples.txt](src/examples.txt) has about 1,300 lines with the answer to each. If it gets one of yours wrong, [open an issue](https://github.com/bikirandev/calculator/issues) with the line and the answer you expected.
 
 ## Exchange rates
 
-The package has none, because they change every day. Give it yours, as units of each currency for one US dollar, and it turns one currency into another.
+The package has none, because they change every day. Give it yours, as units of each currency for one US dollar, and it turns one currency into another. You can leave out `USD`. Its rate is then 1.
 
 ```js
-const rates = { USD: 1, EUR: 0.92, GBP: 0.77 };
+const rates = { EUR: 0.92, GBP: 0.77 };
 
 calculate('$500 in euros', { rates });
 useNotepad({ rates });
 ```
 
-It reads the currencies in `CURRENCIES`: BDT, USD, EUR, GBP, INR, AUD, CAD, SGD, JPY, CNY, MYR, AED, SAR and KWD. One without a rate can still be added up.
+It reads the currencies in `CURRENCIES`: BDT, USD, EUR, GBP, INR, AUD, CAD, SGD, JPY, CNY, MYR, AED, SAR and KWD. One without a rate can still be added up. Money it has no code for, such as `HK$500` or `500 Pakistani rupees`, has no answer.
 
 `calculate` takes two more settings beside `rates`: `now`, the moment that `today` means, and `zone`, the reader's time zone, such as `Europe/London`. Left out, they are the clock's and the machine's.
 

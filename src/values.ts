@@ -27,6 +27,9 @@ export interface Amount {
   readonly exact?: boolean | undefined;
   readonly span?: boolean | undefined;
 
+  /** Whole calendar months in a mixed duration, also included in its ordinary length in seconds. */
+  readonly months?: number | undefined;
+
   /** The two days that a span lies between, so that its months and years can be counted by the calendar. */
   readonly between?: readonly [number, number] | undefined;
   readonly asScale?: ScaleInfo | undefined;
@@ -59,6 +62,7 @@ export interface Moment {
   readonly at: number;
   readonly zone: string;
   readonly said?: string | undefined;
+  readonly start?: number | undefined;
   readonly dated: boolean;
   readonly hours: 12 | 24;
   readonly active?: boolean | undefined;
@@ -175,7 +179,8 @@ export function convert(value: Amount, terms: readonly Term[], exact = false): A
     return amount(monthsBetween(value.between, to.id === 'year' ? 12 : 1), terms, extra);
   }
 
-  if (from?.kind === 'heat' && to?.kind === 'heat') {
+  // Only a temperature has a freezing point. A rate measures a change in temperature.
+  if (from?.kind === 'heat' && to?.kind === 'heat' && shape(terms) === 'heat1') {
     return amount(heat(value.n, from.id, to.id), terms, extra);
   }
 
@@ -305,6 +310,15 @@ export function subtractValues(left: Value, right: Value): Value {
   return add(left, right, -1);
 }
 
+export function calendarMonths(n: number, unit: Unit | undefined): number {
+  const months = unit?.id === 'year' ? n * 12 : unit?.id === 'month' ? n : 0;
+
+  return Number.isInteger(months) ? months : 0;
+}
+
+const monthsOf = (value: Amount): number =>
+  value.months ?? calendarMonths(value.n, value.terms[0]?.unit);
+
 export function add(left: Value, right: Value, sign: 1 | -1): Value {
   if (left.type === 'percent' && right.type === 'percent') {
     return percent(plus(left.n, sign * right.n));
@@ -329,7 +343,7 @@ export function add(left: Value, right: Value, sign: 1 | -1): Value {
   if (left.type === 'moment' && isTime(right)) {
     const at = left.at + sign * right.n * scale(right.terms) * 1000;
 
-    return isDateMs(at) ? { ...left, at, active: true } : none();
+    return isDateMs(at) ? { ...left, at, start: left.start ?? left.at, active: true } : none();
   }
 
   if (!isAmount(left) || !isAmount(right)) return none();
@@ -359,6 +373,7 @@ export function add(left: Value, right: Value, sign: 1 | -1): Value {
   return amount(plus(left.n, sign * rightN), terms, {
     lakh: Boolean(left.lakh || right.lakh),
     spoken,
+    months: spoken ? monthsOf(left) + sign * monthsOf(right) : undefined,
     drop,
   });
 }
@@ -370,13 +385,14 @@ export function later(day: Day, by: Amount, sign: 1 | -1): Day {
   if (unit === undefined) return dayAt(day.at + sign * Math.round(by.n) * DAY * 1000);
   if (by.terms.length !== 1 || by.terms[0]?.power !== 1 || unit.kind !== 'time') return none();
 
-  if ((unit.id === 'month' || unit.id === 'year') && Number.isInteger(by.n)) {
-    const months = sign * by.n * (unit.id === 'year' ? 12 : 1);
+  const count = monthsOf(by);
+  const months = Number.isInteger(count) ? count : 0;
 
-    return Math.abs(months) > 1_200_000 ? none() : dayAt(monthsOn(day.at, months));
-  }
+  if (Math.abs(months) > 1_200_000) return none();
+  const at = months === 0 ? day.at : monthsOn(day.at, sign * months);
+  const rest = by.n * unit.size - months * known('month').size;
 
-  return dayAt(day.at + sign * Math.round((by.n * unit.size) / DAY) * DAY * 1000);
+  return dayAt(at + sign * Math.round(clean(rest / DAY)) * DAY * 1000);
 }
 
 /**
@@ -462,6 +478,7 @@ export function multiply(left: Value, right: Value, way: 1 | -1): Value {
     return amount(count.n * priced.n, priced.terms, {
       lakh: Boolean(left.lakh || right.lakh),
       spoken: !drop && Boolean(priced.spoken) && shape(priced.terms) === 'time1',
+      months: priced.months === undefined ? undefined : priced.months * count.n,
       drop,
       packs: drop && isPacked ? priced.terms : undefined,
     });
@@ -516,7 +533,12 @@ export function multiply(left: Value, right: Value, way: 1 | -1): Value {
     countedShape === 'time1' &&
     Boolean(left.spoken || (shape(left.terms) !== 'time1' && shape(right.terms) !== 'time1'));
 
-  return amount(n, counted, { lakh, spoken, drop: left.drop === true && right.terms.length === 0 });
+  return amount(n, counted, {
+    lakh,
+    spoken,
+    months: left.months !== undefined && right.terms.length === 0 ? left.months / right.n : undefined,
+    drop: left.drop === true && right.terms.length === 0,
+  });
 }
 
 /**
@@ -604,6 +626,15 @@ export function bitwise(sign: string, left: Value, right: Value): Value {
 }
 
 export function together(name: string, list: readonly Amount[]): Value {
+  if (name === 'product') {
+    // An explicit product multiplies the units too. No factor is an implied price.
+    return list.reduce((total, item) => {
+      const { n, terms } = combine(total.n * item.n, total.terms, item.terms);
+
+      return amount(n, terms, lakhFlag(total, item));
+    }, amount(1));
+  }
+
   const first = list.find((item) => item.terms.length > 0) ?? list[0] ?? none();
   const each = list.map((item) =>
     first.terms.length === 0 || item.terms.length === 0 ? item.n : convert(item, first.terms).n,
@@ -619,11 +650,9 @@ export function together(name: string, list: readonly Amount[]): Value {
         ? (each[0] ?? 0)
         : name === 'median'
           ? ((each[Math.floor(mid)] ?? 0) + (each[Math.ceil(mid)] ?? 0)) / 2
-          : name === 'product'
-            ? each.reduce((total, item) => total * item, 1)
-            : name[0] === 'a' || name === 'গড়'
-              ? sum / each.length
-              : sum;
+          : name[0] === 'a' || name === 'গড়'
+            ? sum / each.length
+            : sum;
 
   return amount(n, first.terms, lakhFlag(first));
 }

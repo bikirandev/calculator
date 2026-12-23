@@ -13,13 +13,14 @@ import { Names } from './names';
 import { Tally } from './tally';
 import { plain, tokenize, type Token } from './tokens';
 import { SCALES, UNITS } from './units';
-import { isTargetToken } from './units-read';
+import { isNamedDayStart, isTargetAt, unitOfTwo } from './units-read';
 import { isAmount, type Value } from './values';
 import {
   AGGREGATE,
   FRACTION_WORDS,
   FUNCTIONS,
   isActionWord,
+  isOperator,
   isReservedOperator,
   isTrailingOpWord,
   isUnitOrMoney,
@@ -30,7 +31,7 @@ import {
 } from './words';
 
 const ASSIGNED_NAME = /^[\p{L}_](?:[\p{L}\p{M}\d _'’().&%]|-(?=\p{L}))*$/u;
-const LIST_PREFIX = /^(?:\s*\d+[.):]\s+|\s*•\s+)(?=\S)/u;
+const LIST_PREFIX = /^(?:\s*\d+[.):]\s+|\s*[•·]\s+)(?=\S)/u;
 
 /** What names a line, before its `=` or its `:`, and where the rest of the line begins. */
 interface Named {
@@ -125,9 +126,45 @@ function standaloneEquals(text: string, from: number): number {
   return -1;
 }
 
+const isDuration = (token: Token): boolean =>
+  token.type === 'aside' && /^\d+:\d+:/u.test(token.text);
+
+/** Signs and words that only a sum has. `and`, `at` and `per` stand between the figures of a note too. */
+const isPlainOperator = (token: Token): boolean =>
+  isOperator(token) &&
+  (token.type === 'mark' || !/^(?:and|with|without|less|at|per|over|এর|কত)$/u.test(token.text));
+
+/** An unanswered sum between figures would leave a hole in the block's total. Ranges are notes. */
+function failedSum(tokens: readonly Token[]): boolean {
+  let figure = false;
+  let operator = false;
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+
+    if (token === undefined || token.role === 'label') continue;
+    if (isNamedDayStart(tokens, i)) {
+      i += 1;
+    } else if (token.type === 'number' || token.type === 'named' || isDuration(token)) {
+      if (operator) return true;
+      figure = true;
+    } else if (figure && isPlainOperator(token)) {
+      const left = tokens[i - 1];
+      const right = tokens[i + 1];
+
+      if (token.text === '-' && left?.int && right?.int && (left.n ?? 0) < (right.n ?? 0)) continue;
+      operator = true;
+    }
+  }
+
+  return false;
+}
+
 /** Remove quiet aside tokens and parenthetical remarks that carry no figures or names. */
 function stripAsides(tokens: readonly Token[]): Token[] | null {
-  if (tokens.some((t) => t.type === 'invalid')) return null;
+  if (tokens.some((t) => t.type === 'invalid') || (tokens.some(isDuration) && tokens.some(isOperator))) {
+    return null;
+  }
   const cleaned = tokens.filter((t) => t.type !== 'aside');
   const active: Token[] = [];
 
@@ -137,7 +174,12 @@ function stripAsides(tokens: readonly Token[]): Token[] | null {
     if (token?.type === 'mark' && token.text === '(') {
       let j = i + 1;
 
-      while (cleaned[j]?.type === 'word') j += 1;
+      while (cleaned[j]?.type === 'word') {
+        const word = cleaned[j]?.text ?? '';
+
+        if (word === 'e' || isValueStarter(word)) break;
+        j += 1;
+      }
       if (cleaned[j]?.type === 'mark' && cleaned[j]?.text === ')') {
         for (let k = i; k <= j; k += 1) {
           const item = cleaned[k];
@@ -172,8 +214,9 @@ function tokenizeBody(text: string, from: number, plainLine: boolean, page: Page
   const asksTarget =
     targetTokens.length > 0 &&
     targetTokens.every(
-      (t) =>
-        isTargetToken(t) ||
+      (t, i) =>
+        isTargetAt(targetTokens, i) ||
+        unitOfTwo(targetTokens, i - 1) !== undefined ||
         (t.type === 'word' && (t.text === 'and' || t.text === 'per')) ||
         t.text === '/',
     );
@@ -243,6 +286,7 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
 
     page.total = null;
     page.prev = null;
+    page.lost = false;
     page.dashed = false;
 
     return { spans: [{ text: source, part: trimmed === '' ? 'plain' : 'heading' }], answer: null };
@@ -336,6 +380,7 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
       };
 
       value = evaluateTokens([anchor, ...active], page);
+      if (page.lost) value = null;
       if (value !== null) continuedFrom = prevBlock;
     } else {
       const isInColumn = isBare && page.prev?.bare === true;
@@ -393,6 +438,24 @@ function evaluateLine(source: string, page: Page, tried = false): Line {
 
       page.prev = entry;
       page.last = value;
+      page.lost = false;
+    }
+  }
+
+  if (!tried && answer === null) {
+    if (page.summed) page.lost = true;
+    if (isAssign && lineName !== null) {
+      // Keep the spelling so a later sum cannot mistake the missing name for a label.
+      const name = normalizeName(lineName).normalize('NFC');
+
+      page.names.delete(name);
+      page.written.delete(name);
+      page.block.delete(name);
+    }
+
+    if (failedSum(rawTokens)) {
+      page.tally.incomplete = true;
+      page.total = null;
     }
   }
 
@@ -424,6 +487,7 @@ function blankPage(setting: Setting): Page {
     total: null,
     prev: null,
     last: null,
+    lost: false,
     dashed: false,
     summed: false,
     em: 16,

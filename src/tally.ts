@@ -62,6 +62,7 @@ const unpacked = (item: Amount): Amount =>
   item.packs === undefined ? item : amount(item.n, item.packs, lakhFlag(item));
 
 export class Tally {
+  incomplete = false;
   readonly #all = new Sum();
   readonly #money = new Sum();
   readonly #plain = new Sum();
@@ -79,6 +80,7 @@ export class Tally {
    * is never taken in for good, because the next line may go on from it and stand in its place.
    */
   of(entries: readonly Entry[]): { readonly total: Value; readonly count: number } {
+    if (this.incomplete) return none();
     for (; this.#seen < entries.length - 1; this.#seen += 1) {
       const entry = entries[this.#seen];
       const item = counted(entry);

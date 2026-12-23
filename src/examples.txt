@@ -559,6 +559,156 @@ round(1.005 * 100)                           → 101
 0.3 mod 0.1                                  → 0
 1.15 * 100 mod 5                             → 0
 
+== Numbers, units and dates that were answered wrongly
+2^100                                        → 1.26765e30
+123456789 * 1e12                             → 1.23457e20
+1.23456e-10                                  → 1.23456e-10
+1e20                                         → 1e20
+2^60                                         → 1.15292e18
+৩^১০০                                        → ৫.১৫৩৭৮e৪৭
+
+3 thousand 500 taka                          → ৳3,500
+৩ হাজার ৫০০ টাকা                             → ৳৩,৫০০
+1 lakh 500                                   → 1,00,500
+৫ লাখ ২৫ হাজার ৫০০ টাকা                      → ৳৫,২৫,৫০০
+Rent 12 thousand 500                         → 12,500
+1 million 250                                → 1,000,250
+5 hundred 50                                 → 550
+৳3 thousand 500                              → ৳3,500
+12 thousand 500 + 500                        → 13,000
+3 thousand 500 kg                            → 3,500 kg
+2 dozen 150                                  → 150
+1 lakh 5 people                              → ·
+2 lakh 5 years                               → 2,00,000
+3 thousand 99 boxes                          → ·
+3 thousand 100 kg                            → 3,100 kg
+
+1 Feb 2026 + 1 month 5 days                  → 6 Mar 2026
+1 Jan 2026 + 1 year 2 months                 → 1 Mar 2027
+1 Jan 2026 + 1 year 6 months                 → 1 Jul 2027
+6 Mar 2026 - 1 month 5 days                  → 1 Feb 2026
+1 month 5 days after 1 Feb 2026              → 6 Mar 2026
+1 year 2 months ago                          → 4 Oct 2025
+1 Feb 2026 + (1 month + 5 days)              → 6 Mar 2026
+31 Jan 2028 + 1 month 1 day                  → 1 Mar 2028
+1 Feb 2026 + (2 months 10 days / 2)          → 6 Mar 2026
+---
+Notice = 1 month 5 days                      → 850 h
+1 Feb 2026 + Notice                          → 6 Mar 2026
+---
+
+5 km mod 300 m                               → 200 m
+1 hour mod 25 min                            → 10 min
+5 ft mod 7 in                                → 4 in
+$100 mod $30                                 → $10
+10 km mod 3                                  → 1 km
+5 km mod 2 kg                                → ·
+10 mod 3 m                                   → ·
+
+1 nautical mile in km                        → 1.852 km
+1 troy ounce in grams                        → 31.1035 g
+1 short ton in kg                            → 907.1847 kg
+1 long ton in kg                             → 1,016.05 kg
+1 metric ton in kg                           → 1,000 kg
+1 fl oz in ml                                → 29.5735 ml
+1 fluid ounce in ml                          → 29.5735 ml
+1 UK gallon in litres                        → 4.5461 L
+1 imperial gallon in litres                  → 4.5461 L
+1 US gallon in litres                        → 3.7854 L
+1 pint in ml                                 → 473.1765 ml
+2 quarts in pints                            → 4 pints
+5 km in nautical miles                       → 2.6998 nautical miles
+1/2 nautical mile in metres                  → 926 m
+12 pt in px                                  → 16 px
+
+5 dollars 50 cents                           → $5.50
+$5 50 cents                                  → $5.50
+20 taka 50 poisha                            → ৳20.50
+২০ টাকা ৫০ পয়সা                             → ৳২০.৫০
+50 cents + $1                                → $1.50
+50 cents                                     → $0.50
+50 cents in taka                             → ৳62.50
+৫০ পয়সা                                     → ৳০.৫০
+5 rupees 50 paisa                            → ₹5.50
+5 euros 50 cents                             → €5.50
+5 pounds 50 pence                            → £5.50
+£5 50 pence                                  → £5.50
+10 taka 50 poisha x 4                        → ৳42
+A$2 10 cents                                 → A$2.10
+5 pounds 50 cents                            → ·
+5 per cent of 200                            → 10
+
+trunc(4.35 * 100)                            → 435
+round -2.5                                   → -3
+round(-2.5)                                  → -3
+round 2.5                                    → 3
+round 2.345 to 2 dp                          → 2.35
+$1.5 to 2 decimals                           → $1.50
+$2 to 2 decimals                             → $2
+255.7 in hex                                 → ·
+
+product(2 m, 3 m)                            → 6 m²
+product(2 m, 3 m, 4 m)                       → 24 m³
+product(3, $5)                               → $15
+product($5, $2)                              → ·
+product(2 kg, 3 kg)                          → ·
+product of 4 and 5                           → 20
+product(30, 2 m, 3 m)                        → 180 m²
+product(2 kg, 3 kg, 4)                       → ·
+5 C/min in F/hour                            → 540°F/h
+9 F/hour in C/hour                           → 5°C/h
+
+10 pm + 3 hours                              → 1:00 am, next day
+1 am - 3 hours                               → 10:00 pm, day before
+22:00 + 26 hours                             → 00:00, 2 days later
+1 am - 26 hours                              → 11:00 pm, 2 days before
+5 pm + 90 min                                → 6:30 pm
+
+1.00001 years                                → 1 year
+months between 1 Jan 2026 and 2 Feb 2026     → 1 month
+0 days                                       → 0 days
+-1 days                                      → -1 days
+1.5 years                                    → 1.5 years
+
+log(8, 2)                                    → 3
+log(10, 1)                                   → ·
+log 2 (10)                                   → 3.3219
+hours between 9 am and 5 pm                  → 8 h
+minutes between 9 am and 9:45 am             → 45 min
+hours between 5 pm and 9 am                  → ·
+hours from 10 pm to 6 am                     → 8 h
+days until 29 Feb                            → 452 days
+days since 29 Feb                            → 1,009 days
+time in Kathmandu                            → 11:45 am
+time in Yangon                               → 12:30 pm
+time in Kyiv                                 → 8:00 am
+time in Ho Chi Minh                          → 1:00 pm
+time in Mumbai                               → 11:30 am
+time in Beijing                              → 2:00 pm
+time in Saigon                               → 1:00 pm
+time in Hanoi                                → 1:00 pm
+time in Chennai                              → 11:30 am
+time in Bangalore                            → 11:30 am
+time in Bengaluru                            → 11:30 am
+time in Hyderabad                            → 11:30 am
+time in Islamabad                            → 11:00 am
+time in Lahore                               → 11:00 am
+time in Chittagong                           → 12:00 pm
+time in Chattogram                           → 12:00 pm
+time in Sylhet                               → 12:00 pm
+time in Osaka                                → 3:00 pm
+time in Shenzhen                             → 2:00 pm
+time in San Francisco                        → 10:00 pm, day before
+time in Boston                               → 1:00 am
+time in Miami                                → 1:00 am
+time in Doha                                 → 9:00 am
+time in Qatar                                → 9:00 am
+time in Jeddah                               → 9:00 am
+time in Barcelona                            → 7:00 am
+
+Lunch 200 + 50                               → 250
+time in London                               → 6:00 am
+
 == Asked the other way round
 100 dollar = ? taka                          → ৳12,500
 1 mile = km                                  → 1.6093 km
@@ -1020,6 +1170,326 @@ total                                        → 22,700
 2025: 5000                                   → 5,000
 2026: 7000                                   → 7,000
 total                                        → 12,000
+---
+
+== Words, names and totals that were answered wrongly
+3-bedroom flat 15000                         → 15,000
+4-seater sofa 25000                          → 25,000
+5-star hotel 3000                            → 3,000
+100-page notebook 80                         → 80
+2-in-1 shampoo 300                           → 300
+7-Up 50                                      → 50
+3-pin plug 50 x 2                            → 100
+65-inch TV 50000                             → 50,000
+12-month plan 500                            → 500
+10-day trip 20000                            → 20,000
+5-year plan 3000                             → 3,000
+500-ml bottle 40                             → 40
+65-inch in cm                                → 165.1 cm
+4-seater sofa 25000 + 500                    → 25,500
+3-bedroom                                    → ·
+---
+a = 5                                        → 5
+10-a                                         → 5
+---
+10-sqrt(9)                                   → 7
+10-square(3)                                 → 1
+10-foo(5)                                    → ·
+10-min in s                                  → 600 s
+10-pi                                        → 6.8584
+10-(3 + 2)                                   → 5
+Salary 5000-rent 2000                        → 3,000
+Salary 5000-loan 2500                        → 2,500
+3-bedroom flat 5000 and deposit 1000         → 6,000
+1000 + 500-rent 200                          → 1,300
+500-rent 200                                 → ·
+৫-পিন প্লাগ ১০০                              → ১০০
+১০০-পৃষ্ঠার খাতা ৭০                          → ৭০
+2-dozen eggs at 10                           → 240
+3-floor home 9000                            → 9,000
+500-ml water 25 x 4                          → 100
+5 kg rice 2 m                                → ·
+3-hour trip 20 km                            → ·
+---
+Rate = 200                                   → 200
+500-rent Rate                                → ·
+5000-rent Rate                               → 4,800
+---
+1000-এর ১৫%                                  → 150
+
+100 Australian dollars in usd                → $66.67
+100 Canadian dollars in taka                 → ৳10,000
+100 Singapore dollars in taka                → ৳9,615.38
+AU$15 in usd                                 → $10
+CA$100 in taka                               → ৳10,000
+SG$13 in usd                                 → $10
+100 US dollars in taka                       → ৳12,500
+90 Indian rupees in usd                      → $1
+100 British pounds in taka                   → ৳15,625
+100 Saudi riyals in taka                     → ৳3,333.33
+10 American dollars in Aussie dollars        → A$15
+13 Singaporean dollars in usd                → $10
+150 Japanese yen in usd                      → $1
+72 Chinese yuan in usd                       → $10
+44 Malaysian ringgit in usd                  → $10
+36.7 UAE dirhams in usd                      → $10
+36.7 Emirati dirhams in usd                  → $10
+3.1 Kuwaiti dinars in usd                    → $10
+125 Bangladeshi taka in usd                  → $1
+১০০ কানাডিয়ান ডলার টাকায়                   → ৳১০,০০০
+১০০ মার্কিন ডলার কানাডিয়ান ডলারে            → C$১২৫
+HK$500 in taka                               → ·
+NZ$100 in USD                                → ·
+R$50 in usd                                  → ·
+Hotel HK$500                                 → ·
+500 Hong Kong dollars in taka                → ·
+1000 Pakistani rupees in taka                → ·
+1000 Sri Lankan rupees                       → ·
+100 Egyptian pounds in usd                   → ·
+100 Qatari riyal in taka                     → ·
+E£500                                        → ·
+5 dollars in New Zealand dollars             → ·
+10 Omani rials                               → ·
+12 Moroccan dirhams                          → ·
+৫০০ পাকিস্তানি রুপি                          → ·
+৳১০০০ পাকিস্তানি রুপিতে                      → ·
+Tea $5                                       → $5
+US$5                                         → $5
+20US$ in BDT                                 → ৳2,500
+
+multiply 5 and 6                             → 30
+multiply 5 by 6                              → 30
+5 multiply 6                                 → 30
+divide 10 by 2                               → 5
+add 5 to 10                                  → 15
+add 5 and 10                                 → 15
+mean of 3, 4, 5                              → 4
+mean(3, 4, 5)                                → 4
+square(5)                                    → 25
+cube(3)                                      → 27
+negative 5                                   → -5
+negative 5 + 10                              → 5
+ln(e)                                        → 1
+log(e)                                       → 0.43429
+sqrt(pi)                                     → 1.7725
+gcd 12 and 18                                → ·
+gcd 12 18                                    → ·
+lcm 4 and 6                                  → ·
+hypot 3 and 4                                → ·
+ratio 5 and 10                               → ·
+log3(9)                                      → ·
+5 * log5(25)                                 → ·
+2 * foo(5)                                   → ·
+f(5) + 3                                     → ·
+ln2(8)                                       → ·
+cbrt3(8)                                     → ·
+round2(5.555)                                → ·
+10 choose 3                                  → ·
+5 P 2                                        → ·
+sum(1 2 3)                                   → ·
+2 e                                          → ·
+square 5                                     → ·
+cube 3                                       → ·
+Add 500 to savings                           → 500
+Square hospital 5000                         → 5,000
+Lunch(5) 500                                 → 500
+Add-on 200                                   → 200
+Delivery(3 boxes) 100                        → 100
+Coffee(2) at 45                              → 90
+3 x Lunch (250)                              → 750
+20 + gcd 3 and 5                             → ·
+Square 500                                   → ·
+---
+Cost = 80                                    → 80
+multiply Cost by 3                           → 240
+divide Cost by 2                             → 40
+add 10 to Cost                               → 90
+mean(Cost, 20)                               → 50
+---
+
+100 cal in kJ                                → ·
+100 calories in joules                       → ·
+1 kwh in J                                   → ·
+100 psi in bar                               → ·
+5 amps in mA                                 → ·
+100 watts in kg                              → ·
+5 kg in joules                               → ·
+12 kg in newtons                             → ·
+50 Hz to kHz                                 → ·
+Paid 500 in cash                             → 500
+Drinks 500 in bar                            → 500
+Pipe 12 in long                              → 12 in
+cm in an inch                                → 2.54 cm
+hours in A day                               → 24 h
+2000 mAh in Ah                               → ·
+
+1:30:00 + 30 min                             → ·
+Video 1:30:00 500                            → 500
+2 hours + 0:30:00                            → ·
+2 x (1:30:00) + 5 min                        → ·
+2 hours and 1:30:00                          → ·
+
+---
+Car = 5000                                   → 5,000
+Car-wash 200                                 → 200
+---
+---
+Tea = 20                                     → 20
+tea-cup 50                                   → 50
+---
+---
+Rent: 1500                                   → 1,500
+Rent-free days 3                             → 3
+---
+---
+Room: 500                                    → 500
+Room 101 rent 5000                           → 5,000
+---
+Seat 16 ticket 850                           → 850
+---
+Income = 100                                 → 100
+Costs = 40                                   → 40
+Income-Costs                                 → 60
+Income-30                                    → 70
+---
+---
+Car = 5000                                   → 5,000
+Car-wash = 200                               → 200
+Car-wash x 2                                 → 400
+---
+
+---
+a = 5                                        → 5
+a = foo                                      → ·
+a + 1                                        → ·
+a = 9                                        → 9
+a + 1                                        → 10
+---
+---
+Rent: 1500                                   → 1,500
+Rent: call Rahim                             → ·
+Rent + 100                                   → 1,600
+---
+---
+Total = 45                                   → 45
+Total = missing                              → ·
+Total                                        → ·
+---
+
+---
+$5 x $3                                      → ·
+Tea 20                                       → 20
+total                                        → ·
+average                                      → ·
+
+Lunch 250                                    → 250
+total                                        → 250
+---
+---
+Call 01712-345678                            → ·
+Room 203, floor 2                            → ·
+Tea 20                                       → 20
+total                                        → 20
+---
+---
+10-15 days                                   → ·
+Budget: 5000-6000                            → ·
+INV-2026-0042                                → ·
+// 1 / 0                                     → ·
+Tea 20                                       → 20
+total                                        → 20
+$5 times $3                                  → ·
+total                                        → ·
+# Tomorrow                                   → ·
+Coffee 60                                    → 60
+average                                      → 60
+---
+---
+৫০০ টাকা গুণ ৩ টাকা                          → ·
+চা ২০                                        → ২০
+মোট                                          → ·
+---
+
+Roti 10 x 5                                  → 50
+Cup 5 x 20                                   → 100
+Coffee cups 5 x 20                           → 100
+Jersey 500 + 200                             → 700
+May 500 + 200                                → 700
+Pound cake 500 + 20                          → 520
+Rome trip 5000 + 200                         → 5,200
+Dhaka 500 + 300                              → 800
+Hotel Paris 200 x 3                          → 600
+Ana 500 + 200                                → 700
+Phoenix 500 + 200                            → 700
+Rent March 5000 + 200                        → 5,200
+Dozen eggs 150 + 20                          → 170
+Friday 500 + 200                             → 700
+Buy 5 eggs 60                                → 60
+---
+Roti 10 x 5                                  → 50
+Tea 20                                       → 20
+total                                        → 70
+---
+Bought 8 pens 80                             → 80
+Get 4 buns 60                                → 60
+Got 7 apples 140                             → 140
+Buy 120 tickets 500                          → ·
+Buy 5 pears 60 + delivery 20                 → 80
+Rome trip USD 500 + 30                       → $530
+কাপ ২৫ গুণ ৪                                 → ১০০
+
+---
+x = 3                                        → 3
+2x^2                                         → 18
+---
+---
+Tea 20                                       → 20
+Cake 30                                      → 30
+total                                        → 50
+total-500                                    → -450
+100-total                                    → 50
+---
+5 p.m. + 2 hours                             → 7:00 pm
+9 a.m. to 5 p.m.                             → 8 h
+300K in C                                    → 26.85°C
+300K in taka                                 → ৳3,00,000
+5 — 3                                        → 2
+Rent — 5000                                  → 5,000
+5·3                                          → 15
+5·.3                                         → 1.5
+· Tea 20                                     → 20
+
+Mean Girls DVD 500 + 200                     → 700
+Negative film 20% off 500                    → 400
+Add milk 60 + 20                             → 80
+5 x negative 3                               → -15
+Phoenix 5-10                                 → ·
+Dhaka - 500                                  → 500
+Year 1 + 10%                                 → ·
+2000 + VAT (5%)                              → 2,100
+Lunch(5) x 500                               → 2,500
+Short film 500 + 200                         → 700
+Long table 500 and 300                       → 800
+Cent coin 500 x 3                            → 1,500
+Rice 2 thousand oil 500                      → ·
+Rice 5 kg sugar 500 g                        → ·
+Tea 5 dollars cake 50 cents                  → ·
+5 lakh rent 20 thousand                      → ·
+500 in total                                 → 500
+Paid 500 in March                            → 500
+200 in the bank                              → 200
+---
+Tea 20                                       → 20
+$5 x $3                                      → ·
+total                                        → ·
++ 15%                                        → ·
+Cake 30                                      → 30
++ 5                                          → 35
+---
+---
+Tea 20                                       → 20
+Trip 5 Dec - 7 Dec with Rahim                → ·
+total                                        → 20
 ---
 
 == In Bangla

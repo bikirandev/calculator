@@ -39,27 +39,55 @@ export const weekdayOf = (word: string): number => WEEKDAY_INDEX.get(word.normal
 
 let zones: Map<string, string> | null = null;
 
+const cityOf = (zone: string): string =>
+  zone.slice(zone.lastIndexOf('/') + 1).replace(/_/gu, ' ').toLowerCase();
+
+/** Older clocks know the zones but cannot list them. Some still use a city's former name. */
+function cityClocks(): Map<string, string> {
+  const cities = new Map<string, string>();
+
+  try {
+    for (const zone of Intl.supportedValuesOf('timeZone')) cities.set(cityOf(zone), zone);
+  } catch {
+    // The names below work without a list from Intl.
+  }
+
+  for (const [zone, names = ''] of [
+    ['UTC', 'gmt'],
+    ['America/New_York', 'et,est,edt,washington,boston,miami'],
+    ['America/Los_Angeles', 'pt,pst,pdt,california,san francisco'],
+    ['America/Chicago'], ['America/Toronto'], ['America/Sao_Paulo', 'são paulo'],
+    ['Europe/London', 'uk'], ['Europe/Berlin', 'cet'], ['Europe/Madrid', 'barcelona'],
+    ['Europe/Paris'], ['Europe/Rome'], ['Europe/Moscow'], ['Europe/Istanbul'],
+    ['Europe/Kiev', 'kyiv'],
+    ['Asia/Dubai', 'abu dhabi'], ['Asia/Riyadh', 'jeddah'], ['Asia/Qatar', 'doha'],
+    ['Asia/Karachi', 'islamabad,lahore'],
+    ['Asia/Dhaka', 'bangladesh,chittagong,chattogram,sylhet'],
+    ['Asia/Calcutta', 'kolkata,ist,delhi,mumbai,chennai,bangalore,bengaluru,hyderabad'],
+    ['Asia/Katmandu', 'kathmandu'], ['Asia/Rangoon', 'yangon'],
+    ['Asia/Saigon', 'ho chi minh,ho chi minh city,hanoi'],
+    ['Asia/Hong_Kong', 'hkt'], ['Asia/Shanghai', 'beijing,shenzhen'], ['Asia/Tokyo', 'osaka'],
+    ['Asia/Kuwait'], ['Asia/Muscat'], ['Asia/Bangkok'], ['Asia/Singapore'],
+    ['Asia/Kuala_Lumpur'], ['Asia/Jakarta'], ['Asia/Manila'], ['Asia/Seoul'],
+    ['Australia/Sydney', 'aest'], ['Australia/Melbourne'],
+    ['Africa/Cairo'], ['Africa/Lagos'], ['Africa/Nairobi'], ['Africa/Johannesburg'],
+  ] as const) {
+    const city = cityOf(zone);
+    const aliases = names === '' ? [] : names.split(',');
+    const listed = cities.get(city) ?? cities.get(aliases[0] ?? '') ?? zone;
+
+    cities.set(city, listed);
+    for (const name of aliases) cities.set(name, listed);
+  }
+
+  return cities;
+}
+
 /** Every city Intl has a clock for, and the short names people use for a few of them. */
 export function zoneNamed(words: string): string | undefined {
-  zones ??= new Map([
-    ...Intl.supportedValuesOf('timeZone').map((zone): [string, string] => [
-      (zone.split('/').at(-1) ?? zone).replace(/_/gu, ' ').toLowerCase(),
-      zone,
-    ]),
-    ...(
-      'UTC:utc,gmt|Asia/Dhaka:bangladesh|Europe/London:uk|America/New_York:et,est,edt,washington|' +
-      'America/Los_Angeles:pt,pst,pdt,california|Europe/Berlin:cet|Asia/Hong_Kong:hkt|' +
-      'Asia/Calcutta:ist,kolkata,delhi|Australia/Sydney:aest|Asia/Dubai:abu dhabi'
-    )
-      .split('|')
-      .flatMap((group) => {
-        const [zone, names] = group.split(':') as [string, string];
+  zones ??= cityClocks();
 
-        return names.split(',').map((name): [string, string] => [name, zone]);
-      }),
-  ]);
-
-  return zones.get(words);
+  return zones.get(words.replace(/_/gu, ' '));
 }
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
@@ -145,6 +173,28 @@ export function calendarDay(year: number, month: number, day: number): Day {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day
     ? { type: 'day', at: date.getTime() }
     : none();
+}
+
+/** A day without a year. The next or last 29 February can be several years away. */
+export function namedDay(
+  today: number,
+  month: number,
+  day: number,
+  dir: 'future' | 'past' | null,
+): Day {
+  if (!isDateMs(today)) return none();
+  let year = new Date(today).getUTCFullYear();
+
+  if (dir !== null) {
+    const step = dir === 'future' ? 1 : -1;
+
+    if ((Date.UTC(year, month, day) - today) * step < 0) year += step;
+    if (month === 1 && day === 29) {
+      while (year % 4 !== 0 || (year % 100 === 0 && year % 400 !== 0)) year += step;
+    }
+  }
+
+  return calendarDay(year, month, day);
 }
 
 /** Next or previous occurrence of a weekday strictly away from `today`. */

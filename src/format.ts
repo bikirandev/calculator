@@ -42,8 +42,8 @@ function figure(n: number, lakh: boolean): string {
 
   if (size !== 0 && (size < 1e-6 || size >= 1e15)) {
     return n
-      .toPrecision(6)
-      .replace(/\.?0+(?=e|$)/u, '')
+      .toExponential(5)
+      .replace(/\.?0+(?=e)/u, '')
       .replace('e+', 'e');
   }
 
@@ -53,13 +53,13 @@ function figure(n: number, lakh: boolean): string {
   return grouped(n, decimals, lakh);
 }
 
-function unitLabel({ unit, power }: Term, n: number, bangla: boolean): string {
+function unitLabel({ unit, power }: Term, printed: string, bangla: boolean): string {
   if (power === 2)
     return ['ft', 'in', 'yd', 'mi'].includes(unit.label) ? `sq ${unit.label}` : `${unit.label}²`;
   if (power === 3) return `${unit.label}³`;
   if (bangla && unit.bangla !== undefined) return unit.bangla;
 
-  return Math.abs(n - 1) < 1e-9 ? unit.label : (unit.many ?? unit.label);
+  return printed === '1' ? unit.label : (unit.many ?? unit.label);
 }
 
 /** 4,000 seconds as somebody would say it: `1 h 6 min 40 s`. */
@@ -92,7 +92,7 @@ function dayText(at: number, bangla: boolean): string {
   return month === undefined ? none() : `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
 }
 
-function momentText({ at, zone, said, dated, hours }: Moment): string {
+function momentText({ at, zone, said, start, dated, hours }: Moment): string {
   const reading = wall(at, zone);
   const minutes = Math.floor(reading.time / 60_000);
   const hour = Math.floor(minutes / 60);
@@ -106,9 +106,12 @@ function momentText({ at, zone, said, dated, hours }: Moment): string {
     hours === 24
       ? `${String(hour).padStart(2, '0')}:${minute}`
       : `${hour % 12 || 12}:${minute} ${hour < 12 ? 'am' : 'pm'}`;
-  const days = said === undefined ? 0 : (reading.day - wall(at, said).day) / (DAY * 1000);
+  const days = (reading.day - wall(start ?? at, said ?? zone).day) / (DAY * 1000);
 
-  return days === 0 ? clock : `${clock}, ${days > 0 ? 'next day' : 'day before'}`;
+  if (days === 0) return clock;
+  if (Math.abs(days) === 1) return `${clock}, ${days > 0 ? 'next day' : 'day before'}`;
+
+  return `${clock}, ${Math.abs(days)} days ${days > 0 ? 'later' : 'before'}`;
 }
 
 export function print(value: Value, bangla = false): string {
@@ -126,7 +129,8 @@ function formatValue(value: Value, bangla: boolean): string {
   if (value.base === 'sci') return value.n.toExponential().replace('e+', 'e');
 
   if (value.base !== undefined) {
-    const t = Math.trunc(value.n);
+    if (!Number.isInteger(value.n)) return none();
+    const t = value.n;
     const hex = value.base === 'hex';
     const digits = Math.abs(t).toString(hex ? 16 : value.base === 'bin' ? 2 : 8);
 
@@ -163,7 +167,7 @@ function formatValue(value: Value, bangla: boolean): string {
   const over = terms.filter((term) => term !== money && term.power > 0);
   const under = terms
     .filter((term) => term.power < 0)
-    .map((term) => `/${unitLabel({ unit: term.unit, power: -term.power }, 1, bangla)}`)
+    .map((term) => `/${unitLabel({ unit: term.unit, power: -term.power }, '1', bangla)}`)
     .join('');
 
   if (asScale?.label !== undefined) {
@@ -180,10 +184,11 @@ function formatValue(value: Value, bangla: boolean): string {
   if (money !== undefined) {
     const row = CURRENCY.get(money.unit.id.toLowerCase()) ?? none();
     const size = Math.abs(n);
+    const small = size !== 0 && size < 0.01;
     const places =
-      dp ??
-      (size !== 0 && size < 0.01 ? Math.min(10, 4 - Math.floor(Math.log10(size))) : (row[3] ?? 2));
-    const text = grouped(size, places, row[0] === 'BDT' || row[0] === 'INR', dp === undefined);
+      dp ?? (small ? Math.min(10, 4 - Math.floor(Math.log10(size))) : (row[3] ?? 2));
+    const inLakhs = row[0] === 'BDT' || row[0] === 'INR';
+    const text = grouped(size, places, inLakhs, dp !== undefined || !small);
 
     return `${n < 0 && Number(text.replace(/,/gu, '')) !== 0 ? '-' : ''}${money.unit.label}${text}${under}`;
   }
@@ -194,7 +199,7 @@ function formatValue(value: Value, bangla: boolean): string {
       : span === true && shape(terms) === 'time1'
         ? grouped(n, terms[0]?.unit.id === 'day' ? 0 : 1, lakh)
         : figure(n, lakh);
-  const label = over.map((term) => unitLabel(term, n, bangla)).join(' ');
+  const label = over.map((term) => unitLabel(term, formattedNumber, bangla)).join(' ');
 
   return `${formattedNumber}${label === '' || label.startsWith('°') ? '' : ' '}${label}${under}`;
 }

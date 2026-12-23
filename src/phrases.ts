@@ -44,7 +44,6 @@ import {
   none,
   percent,
   raise,
-  rounded,
   roundTo,
   scale,
   shape,
@@ -135,12 +134,7 @@ export function shiftRelative(
   const delta = duration.n * scale(duration.terms);
 
   if (duration.terms.every((term) => term.unit.size < DAY) && Math.abs(delta) < DAY) {
-    return moment(
-      c.page.setting.now.getTime() + sign * delta * 1000,
-      c.page.setting.zone,
-      false,
-      12,
-    );
+    return add(moment(c.page.setting.now.getTime(), c.page.setting.zone, false, 12), duration, sign);
   }
 
   return later(dayAt(c.page.today), duration, sign);
@@ -321,6 +315,11 @@ export function conversion(c: Cursor, left: Value): Value {
   const money = readCurrency(c);
 
   if (money !== null) {
+    // In `300K in taka` the K counts thousands. No other currency was given to exchange.
+    if (isPlain(left) && /\d[kK]$/u.test(c.list[c.at - 3]?.raw ?? '')) {
+      return amount(left.n, one(money));
+    }
+
     const underResult = readUnder(c, one(money));
     const leftUnder = left.terms.filter((term) => term.power < 0);
     const targetTerms =
@@ -359,38 +358,44 @@ function several(c: Cursor): Amount[] {
   return open && !eatWord(c, ')') ? none() : found;
 }
 
+function logarithm(n: number, base: number): Amount {
+  return base > 0 && base !== 1 ? amount(Math.log(n) / Math.log(base)) : none();
+}
+
 function applyFn(c: Cursor, name: string, fn: (x: number) => number): Value {
-  if (name === 'round' && eatWord(c, '(')) {
-    const first = expression(c);
+  const open = (name === 'round' || name === 'log') && eatWord(c, '(');
 
-    if (!isAmount(first)) return none();
-    if (eatWord(c, ',')) {
-      const places = expression(c);
-
-      return eatWord(c, ')') && isPlain(places) ? roundTo(first, places.n) : none();
-    }
-
-    return eatWord(c, ')') || c.at === c.list.length
-      ? amount(rounded(first.n, 0), first.terms, lakhFlag(first))
-      : none();
-  }
-
-  eatWord(c, 'of');
-  const first = power(c);
+  if (!open) eatWord(c, 'of');
+  const first = open ? expression(c) : power(c);
 
   if (!isAmount(first)) return none();
+  if (open) {
+    if (eatWord(c, ',')) {
+      const second = expression(c);
+
+      if (!eatWord(c, ')') || !isPlain(second)) return none();
+      if (name === 'round') return roundTo(first, second.n);
+
+      return isPlain(first) ? logarithm(first.n, second.n) : none();
+    }
+
+    if (!eatWord(c, ')') && c.at !== c.list.length) return none();
+  }
+
   if (name === 'round') {
     const places = attempt(c, () => (eatWord(c, 'to') ? tryDecimalPlaces(c) : null));
 
-    if (places !== null) return roundTo(first, places);
+    return places === null
+      ? amount(fn(first.n), first.terms, lakhFlag(first))
+      : roundTo(first, places);
   }
 
   if ((name === 'log' || name === 'root') && isWord(c, '(')) {
     const second = power(c);
 
-    return isAmount(second)
-      ? amount(name === 'log' ? Math.log(second.n) / Math.log(first.n) : second.n ** (1 / first.n))
-      : none();
+    if (!isAmount(second)) return none();
+
+    return name === 'log' ? logarithm(second.n, first.n) : amount(second.n ** (1 / first.n));
   }
 
   const n = fn(shape(first.terms) === 'angle1' ? first.n * scale(first.terms) : first.n);
@@ -410,10 +415,10 @@ export function said(c: Cursor): Value {
     return applyFn(c, 'sqrt', sq ? Math.sqrt : Math.cbrt);
   }
 
-  if (isWordAt(c, 1, 'of') && isWord(c, 'square', 'cube')) {
+  if (isWordAt(c, 1, 'of', '(') && isWord(c, 'square', 'cube')) {
     const exponent = amount(takeWord(c).text === 'square' ? 2 : 3);
 
-    takeWord(c);
+    eatWord(c, 'of');
 
     return raise(power(c), exponent);
   }
@@ -467,11 +472,24 @@ export function said(c: Cursor): Value {
     const prep = takeWord(c).text;
 
     if (prep === 'between' || prep === 'from') {
-      const firstDay = primary(c);
-      const secondDay = eatWord(c, prep === 'from' ? 'to' : 'and') ? primary(c) : none();
+      const first = primary(c);
+      const second = eatWord(c, prep === 'from' ? 'to' : 'and') ? primary(c) : none();
 
-      return firstDay.type === 'day' && secondDay.type === 'day'
-        ? dateSpanAmount(firstDay.at, secondDay.at, spanUnit)
+      if (first.type === 'moment' && second.type === 'moment') {
+        if (first.dated !== second.dated) return none();
+        let seconds = (second.at - first.at) / 1000;
+
+        // Only `from ... to` says which way round the clock to go overnight.
+        if (!first.dated && seconds <= 0) {
+          if (prep === 'from') seconds += DAY;
+          else if (seconds < 0) return none();
+        }
+
+        return convert(amount(seconds, one(known('s'))), one(spanUnit), true);
+      }
+
+      return first.type === 'day' && second.type === 'day'
+        ? dateSpanAmount(first.at, second.at, spanUnit)
         : none();
     }
 

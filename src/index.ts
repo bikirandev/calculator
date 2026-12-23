@@ -12,7 +12,7 @@ import { suggest as goOn } from './suggest';
 export type { Line, Part, Setting, Span } from './context';
 export { CURRENCIES } from './units';
 
-/** What is not said of the reader is read from where this runs. There are no exchange rates but those given. */
+/** What is not said of the reader is read from where this runs. */
 const whole = ({ now, zone, rates }: Partial<Setting>): Setting => ({
   now: now ?? new Date(),
   zone: zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,

@@ -8,8 +8,16 @@
 import { calendarDay } from './calendar';
 import type { Page, Part } from './context';
 import { inSmallLetters } from './names';
-import { CURRENCY, lookupUnit, RATES, SCALES } from './units';
+import { banglaCaseOf, COUNTRY_MONEY, CURRENCY, lookupUnit, RATES, SCALES } from './units';
 import { moment, type Value } from './values';
+import {
+  FRACTION_WORDS,
+  FUNCTIONS,
+  isOperator,
+  isUnitOrMoney,
+  isValueStarter,
+  MULTIPLIERS,
+} from './words';
 
 export type TokenRole = 'value' | 'op' | 'label' | 'counted' | 'unknown';
 
@@ -35,6 +43,12 @@ export interface Token {
   readonly int?: boolean | undefined;
   readonly id?: boolean | undefined;
   readonly frac?: boolean | undefined;
+
+  /** It says how many of a word there are, so it is no rest of the number before it: `1 lakh 5 people`. */
+  counts?: boolean | undefined;
+
+  /** A word of the note stands before it, so it goes with no figure further back: `rice 5 kg sugar 500 g`. */
+  apart?: boolean | undefined;
   part: Part;
   role?: TokenRole | undefined;
 }
@@ -43,7 +57,7 @@ const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
 
 /** Replace Bangla digits and typographic math signs 1-for-1 so offsets match `source` verbatim. */
 export const plain = (source: string): string =>
-  source.replace(/[০-৯×✕÷−–]|[^\S\n]/gu, (ch) => {
+  source.replace(/[০-৯×✕÷−–—]|[^\S\n]/gu, (ch) => {
     const digit = BANGLA_DIGITS.indexOf(ch);
 
     return digit >= 0
@@ -52,7 +66,7 @@ export const plain = (source: string): string =>
         ? '*'
         : ch === '÷'
           ? '/'
-          : ch === '−' || ch === '–'
+          : ch === '−' || ch === '–' || ch === '—'
             ? '-'
             : ' ';
   });
@@ -90,7 +104,7 @@ const EURO_NUMBER = /\d{1,3}(?:\.\d{3})+,\d+(?!\d)/uy;
  */
 const TEXT_ASIDE =
   /\+\d{1,4}(?:[- ]\d{2,}){2,}(?![\d-])|\+\d{10,}(?!\d)|(?:https?:\/\/|www\.)\S+|[\w.+-]{1,64}@[\w.-]{1,255}\.[a-z]{2,63}(?![\p{L}\d])|v\d+(?:\.\d+)+(?![\p{L}\d.])|#\d[\w-]*(?![\p{L}\d-])|[\p{L}][\p{L}\d]*(?:-\p{L}*\d[\p{L}\d]*)+(?![\p{L}\d-])/iuy;
-const CLOCK = /(?:(\d{1,2})(?:[:.](\d{2}))?\s?(am|pm)(?![\p{L}\d])|(\d{1,2}):(\d{2})(?![\d:]))/iuy;
+const CLOCK = /(?:(\d{1,2})(?:[:.](\d{2}))?\s?([ap]\.?m\.?)(?![\p{L}\d])|(\d{1,2}):(\d{2})(?![\d:]))/iuy;
 const GROUPED = /[1-9]\d{0,2}(?: \d{3})+(?!\d)(?:\.\d+)?/uy;
 /** The same where every later group is `000`, and no other follows. */
 const ROUND_GROUPS = /[1-9]\d{0,2}(?: 000)+(?!\d| \d{3}(?!\d))(?:\.\d+)?/uy;
@@ -99,7 +113,11 @@ const NUMBER =
 const SQUARED_UNIT = /(?:[ckm]?m|ft|yd)[23](?![\p{L}\d])/uy;
 const TIGHT_ALPHA = /[\p{L}\p{M}]+/uy;
 const ALNUM_WORD = /[\p{L}\p{M}\d_]+(?:-[\p{L}\p{M}\d_]+)*/uy;
-const MONEY_SIGN = /(?:US|A|C|S|CN)?[$¥]|[৳€£₹]|(?:Tk|Rs)\./iuy;
+const MONEY_SIGN = /(?:US|AU?|CA?|SG?|HK|NZ|R|NT|MX|TT|J|RD|AR|CL|BZ|FJ)?\$|(?:CN)?¥|E?£|[৳€₹]|(?:Tk|Rs)\./iuy;
+const MONEY_NAME = /(?:hong +kong|new +zealand|sri +lankan|[\p{L}\p{M}]+) +[\p{L}\p{M}]+(?![\p{L}\p{M}\d_])/iuy;
+const HEAT_TARGET = / *(?:in|to|into|as) +(?:°?[cf]|k|celsius|fahrenheit|kelvin)\b(?!\$)/iuy;
+const BEFORE_MINUS = /(?:total|subtotal|sum|average|avg|prev(?:ious)?|pi|মোট|গড়)(?=-\d)/iuy;
+const DOT_PRODUCT = /· *\.?\d/uy;
 const WORD = /[\p{L}_°](?:[\p{L}\p{M}\d_°’]|'(?=\p{L}))*(?:-[\p{L}\d][\p{L}\p{M}\d_]*)*/uy;
 const MARK = /\*\*|<<|>>|[-+*/^()&|%!,@?²³√]/uy;
 
@@ -107,6 +125,9 @@ const LETTER_OR_UNDERSCORE = /[\p{L}\p{M}_]/u;
 const WORD_CHAR = /[\p{L}\p{M}\d_]/u;
 const BANGLA_CLASSIFIER = /^(?:টি|টা|খানা|খানি|জন)$/u;
 const SUFFIX_MULT: Record<string, number> = { k: 1e3, mn: 1e6, bn: 1e9, cr: 1e7 };
+
+const DESCRIPTION =
+  /^(?:(?:page|sheet|piece|pack|pc|seater|seat|bed|bedroom|room|star|pin|ply|way|door|floor|storey|story|person|man|watt|volt|amp|speed|core|count|port|channel|step|wheel|layer|colour|color)s?|পিস|পাতা|পাতার|পৃষ্ঠা|পৃষ্ঠার|পিন|জন|জনের|রুম|বেড|ওয়াট|ভোল্ট)$/u;
 
 function sticky(pattern: RegExp, text: string, at: number): RegExpExecArray | null {
   pattern.lastIndex = at;
@@ -139,6 +160,107 @@ function isTightUnitOrCurrency(raw: string, low: string, page: Page): boolean {
   if (raw === 'b') return false;
 
   return lookupUnit(raw, low, page.em, page.ppi) !== undefined;
+}
+
+/** A tight hyphen can join a description, separate a unit, or take an amount away. */
+function readHyphens(list: readonly Token[]): Token[] {
+  const joined: Token[] = [];
+
+  for (let i = 0; i < list.length; i += 1) {
+    const left = list[i];
+    const dash = list[i + 1];
+    const word = list[i + 2];
+    const next = list[i + 3];
+
+    if (left === undefined) continue;
+    joined.push(left);
+
+    if (
+      dash?.text !== '-' ||
+      (left.type !== 'number' && left.type !== 'named') ||
+      left.end !== dash.start ||
+      word?.start !== dash.end ||
+      (word.type !== 'word' && !(word.type === 'aside' && /^\p{L}/u.test(word.raw))) ||
+      next?.text === '(' ||
+      (FUNCTIONS.has(word.text) && (next?.type !== 'word' || next.text === 'of')) ||
+      FRACTION_WORDS.has(word.text) ||
+      MULTIPLIERS.has(word.text) ||
+      (isValueStarter(word.text) && word.text !== 'min') ||
+      /^(?:e|square|cube)$/u.test(word.text)
+    ) {
+      continue;
+    }
+
+    if (left.type === 'number' && word.type === 'word') {
+      if (isUnitOrMoney(word.raw, word.text) || SCALES.has(word.text)) {
+        i += 1;
+        continue;
+      }
+
+      // The runs of words after successive figures do not overlap.
+      let at = i + 3;
+
+      while (list[at]?.type === 'word') at += 1;
+      if (list[at]?.type === 'sign') at += 1;
+      const price = list[at];
+      const n = price?.value?.type === 'amount' ? price.value.n : price?.n;
+
+      if (n !== undefined && n < (left.n ?? 0)) {
+        if ((left.n ?? 0) >= 1000 || isOperator(list[i - 1])) {
+          // Even a word like `loan` names the deduction here.
+          joined.push(dash, { ...word, type: 'aside', part: 'quiet' });
+          i += 2;
+          continue;
+        }
+        if (!DESCRIPTION.test(word.text)) {
+          joined.push({ ...dash, type: 'invalid' });
+          i += 1;
+          continue;
+        }
+      }
+    }
+
+    const raw = `${left.raw}-${word.raw}`;
+
+    joined[joined.length - 1] = {
+      type: 'word',
+      raw,
+      text: raw.toLowerCase(),
+      start: left.start,
+      end: word.end,
+      part: 'quiet',
+    };
+    i += 2;
+  }
+
+  return joined;
+}
+
+/**
+ * `mean`, `negative` and `add` ask for something only right before what they ask it of. Anywhere else they are words of
+ * a note: `Mean Girls DVD 500`, `Negative film 200`, `Add-ons`. What they ask for has a name in capitals, which nobody
+ * can type, as every other word is kept in small letters.
+ */
+function readAsked(list: readonly Token[]): Token[] {
+  return list.map((token, i): Token => {
+    if (token.type !== 'word') return token;
+    const next = list[i + 1];
+    const begins = i === 0 || list[i - 1]?.type === 'mark' || isOperator(list[i - 1]);
+    const isFigure =
+      next?.type === 'number' ||
+      next?.type === 'sign' ||
+      next?.type === 'named' ||
+      next?.text === '(' ||
+      next?.text === '-';
+
+    if (token.text === 'mean' && (next?.text === 'of' || next?.text === '(')) {
+      return { ...token, text: 'average' };
+    }
+
+    return begins && isFigure && (token.text === 'negative' || token.text === 'add')
+      ? { ...token, text: token.text.toUpperCase() }
+      : token;
+  });
 }
 
 export function tokenize(text: string, from: number, end: number, page: Page): Token[] {
@@ -197,6 +319,11 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
     const tightAfterNum = prev?.type === 'number' && prev.end === at;
     const tightTimes = (char === 'x' || char === 'X') && /\d/u.test(nextChar);
 
+    if (char === '·' && prev?.type === 'number' && match(DOT_PRODUCT) !== null) {
+      push('mark', char, 'plain', { text: '*' });
+      continue;
+    }
+
     // `10'x12'` is a size, as `10x12` is.
     if (tightAfterNum || (tightTimes && prev?.end === at && /^['′’"″”]$/u.test(prev.raw))) {
       const tight = "'′’".includes(char)
@@ -223,6 +350,29 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
 
       pushAside(body.slice(at, close < 0 ? end : close + 1));
       continue;
+    }
+
+    const sign = match(MONEY_SIGN);
+
+    if (sign !== null) {
+      const key = sign[0].toLowerCase().replace('.', '');
+
+      push(CURRENCY.has(key) ? 'sign' : 'invalid', sign[0], 'number', { text: key });
+      continue;
+    }
+
+    const money = match(MONEY_NAME);
+
+    if (money !== null) {
+      const key = money[0].toLowerCase().normalize('NFC').replace(/ +/gu, ' ');
+      const currency = COUNTRY_MONEY.get(key.replace(/s$/u, '').replace(/ rial$/u, ' riyal'));
+      const suffix = currency === undefined ? banglaCaseOf(key) : null;
+      const code = currency ?? (suffix !== null && 'code' in suffix ? suffix.code : undefined);
+
+      if (code !== undefined) {
+        push(code === '' ? 'invalid' : 'word', money[0], 'word', { text: currency ?? key });
+        continue;
+      }
     }
 
     if (
@@ -307,7 +457,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
         const minute = Number(clock[2] ?? clock[5] ?? 0);
 
         if (minute < 60 && (twelve ? hour >= 1 && hour <= 12 : hour < 24)) {
-          const pm = clock[3]?.toLowerCase() === 'pm';
+          const pm = clock[3]?.toLowerCase().startsWith('p');
 
           push('clock', clock[0], 'number', {
             n: ((twelve ? (hour % 12) + (pm ? 12 : 0) : hour) * 60 + minute) * 60_000,
@@ -367,7 +517,9 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
               continue;
             }
 
-            const sm = endsWord ? (rawLetters === 'M' ? 1e6 : SUFFIX_MULT[lowLetters]) : undefined;
+            const kelvin = rawLetters === 'K' && sticky(HEAT_TARGET, body, endLetters) !== null;
+            const sm =
+              endsWord && !kelvin ? (rawLetters === 'M' ? 1e6 : SUFFIX_MULT[lowLetters]) : undefined;
 
             if (sm !== undefined) {
               mult = sm;
@@ -376,6 +528,7 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
             } else if (!(
               (lowLetters === 'x' && /\d/u.test(afterLetters)) ||
               (endsWord && BANGLA_CLASSIFIER.test(lowLetters)) ||
+              sticky(MONEY_SIGN, body, nextIndex) !== null ||
               SCALES.has(lowLetters) ||
               isTightUnitOrCurrency(rawLetters, lowLetters, page) ||
               matchNamed(small, nextIndex, page) !== undefined
@@ -404,10 +557,10 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
       continue;
     }
 
-    const sign = match(MONEY_SIGN);
+    const beforeMinus = match(BEFORE_MINUS);
 
-    if (sign !== null) {
-      push('sign', sign[0], 'number', { text: sign[0].toLowerCase().replace('.', '') });
+    if (beforeMinus !== null) {
+      pushWord(beforeMinus[0]);
       continue;
     }
 
@@ -454,5 +607,5 @@ export function tokenize(text: string, from: number, end: number, page: Page): T
     push('aside', char, 'plain');
   }
 
-  return list;
+  return readAsked(body.includes('-') ? readHyphens(list) : list);
 }

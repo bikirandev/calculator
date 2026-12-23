@@ -278,7 +278,9 @@ const BEFORE_A_NAME =
 
 /** A name given above: from its third letter where the line begins, and from its first in a sum. */
 function aName({ line, names }: Typed): Offer {
-  for (const { index } of line.matchAll(/(?<![\p{L}\p{M}\d'’])[\p{L}_]/gu)) {
+  for (const { index } of line.matchAll(/[\p{L}_]/gu)) {
+    // Looked at by hand: a browser from before 2023 stops at a pattern that looks behind itself.
+    if (/[\p{L}\p{M}\d'’]/u.test(line.charAt(index - 1))) continue;
     const before = line.slice(0, index);
     const typed = line.slice(index);
     const first = before.trim() === '';
@@ -399,7 +401,7 @@ export function suggest(text: string, caret: number, setting: Setting): string |
   // The lines above are read once, and only where a rule asks.
   let above: Page | undefined;
   const page = () => (above ??= readPage(text.slice(0, Math.max(0, start - 1)), setting));
-  const own = (setting.zone.split('/').at(-1) ?? '').replace(/_/gu, ' ');
+  const own = setting.zone.slice(setting.zone.lastIndexOf('/') + 1).replace(/_/gu, ' ');
   const typed: Typed = {
     line,
     zone: setting.zone,

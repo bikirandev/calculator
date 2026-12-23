@@ -17,7 +17,7 @@ import {
   tryUnitInAmount,
 } from './phrases';
 import type { Token } from './tokens';
-import { CURRENCY, known, one, UNITS, type Term, type Unit } from './units';
+import { CURRENCY, HUNDREDTHS, known, one, UNITS, type Term, type Unit } from './units';
 import {
   attempt,
   banglaCase,
@@ -50,6 +50,7 @@ import {
   amount,
   atPrice,
   bitwise,
+  calendarMonths,
   convert,
   finalize,
   isAmount,
@@ -66,6 +67,7 @@ import {
   shape,
   share,
   subtractValues,
+  type Amount,
   type Value,
 } from './values';
 import {
@@ -143,6 +145,24 @@ function statement(c: Cursor): Value {
     const taken = sum(c);
 
     return eatWord(c, 'from') ? subtractValues(sum(c), taken) : none();
+  }
+
+  if (eatWord(c, 'ADD')) {
+    const first = sum(c, false);
+
+    if (eatWord(c, 'to')) return addWithOp('+', sum(c), first);
+
+    return eatWord(c, 'and') ? addWithOp('+', first, sum(c)) : none();
+  }
+
+  const op = matchWord(c, 'multiply', 'divide');
+
+  if (op !== null) {
+    const first = power(c);
+
+    if (!eatWord(c, 'by') && !(op === 'multiply' && eatWord(c, 'and'))) return none();
+
+    return multiply(first, power(c), op === 'multiply' ? 1 : -1);
   }
 
   return eatWord(c, 'split') ? readSplit(c, sum(c)) : expression(c);
@@ -430,8 +450,8 @@ function product(c: Cursor): Value {
       left = multiply(left, power(c), 1);
     } else if (eatWord(c, 'at')) {
       left = atPrice(left, power(c));
-    } else if (isWord(c, 'multiplied', 'divided', 'divide')) {
-      const way: 1 | -1 = takeWord(c).text === 'multiplied' ? 1 : -1;
+    } else if (isWord(c, 'multiply', 'multiplied', 'divided', 'divide')) {
+      const way: 1 | -1 = takeWord(c).text.startsWith('mul') ? 1 : -1;
 
       eatWord(c, 'by');
       left = multiply(left, power(c), way);
@@ -448,14 +468,17 @@ function product(c: Cursor): Value {
       if (isWord(c, '%')) take(c);
       const right = power(c);
 
-      left =
-        isAmount(left) && isAmount(right) && right.n !== 0
-          ? amount(remainder(left.n, right.n), left.terms, lakhFlag(left))
-          : none();
+      if (!isAmount(left) || !isAmount(right) || right.n === 0) return none();
+      const dividend = right.terms.length === 0 ? left : convert(left, right.terms);
+
+      left = amount(remainder(dividend.n, right.n), dividend.terms, {
+        ...lakhFlag(left, right),
+        exact: true,
+      });
     } else if (prevToken?.type === 'number' && isPlain(left) && isWord(c, 'pi')) {
       left = multiply(left, power(c), 1);
     } else if (isTightNamed(c)) {
-      left = multiply(left, take(c).value ?? none(), 1);
+      left = multiply(left, power(c), 1);
     } else if (
       isAmount(left) &&
       !isMoney(left) &&
@@ -482,13 +505,17 @@ export function power(c: Cursor): Value {
   enter(c);
 
   try {
-    if (eatWord(c, '-')) {
+    if (eatWord(c, '-', 'NEGATIVE')) {
       const inner = power(c);
 
       return inner.type === 'percent'
         ? percent(-inner.n, inner.noun)
         : isAmount(inner)
-          ? amount(-inner.n, inner.terms, { ...inner, between: undefined })
+          ? amount(-inner.n, inner.terms, {
+              ...inner,
+              between: undefined,
+              months: inner.months === undefined ? undefined : -inner.months,
+            })
           : none();
     }
 
@@ -564,7 +591,7 @@ export function primary(c: Cursor): Value {
       const num = readNumber(c);
       const finalMoney = readCurrency(c, true) ?? money;
 
-      return finishAmount(c, negative ? -num.n : num.n, one(finalMoney), lakhFlag(num));
+      return moneyAmount(c, num, finalMoney, negative);
     }
 
     if (token.type === 'number') return quantity(c);
@@ -590,6 +617,24 @@ export function primary(c: Cursor): Value {
   }
 }
 
+function moneyAmount(c: Cursor, num: Amount, unit: Unit, negative = false): Value {
+  const more = peek(c);
+  const word = peek(c, 1);
+  let n = num.n;
+
+  if (
+    more?.type === 'number' &&
+    more.apart !== true &&
+    word?.type === 'word' &&
+    HUNDREDTHS.get(word.text)?.includes(unit.id)
+  ) {
+    n += (take(c).n ?? 0) / 100;
+    takeWord(c);
+  }
+
+  return finishAmount(c, negative ? -n : n, one(unit), lakhFlag(num));
+}
+
 function quantity(c: Cursor): Value {
   const namedDay = tryNamedDay(c, null);
 
@@ -613,9 +658,23 @@ function quantity(c: Cursor): Value {
     }
   }
 
-  const money = readCurrency(c, true);
+  const small = HUNDREDTHS.get(peek(c)?.text ?? '')?.[0];
 
-  if (money !== null) return finishAmount(c, num.n, one(money), lakhFlag(num));
+  if (small !== undefined) {
+    takeWord(c);
+
+    return finishAmount(c, num.n / 100, one(moneyByCode(c, small) ?? none()), lakhFlag(num));
+  }
+
+  // Pence make a pound money. With ounces it is still a weight.
+  const money =
+    isWord(c, 'pound', 'pounds') &&
+    peek(c, 1)?.type === 'number' &&
+    HUNDREDTHS.has(peek(c, 2)?.text ?? '')
+      ? (takeWord(c), moneyByCode(c, 'GBP'))
+      : readCurrency(c, true);
+
+  if (money !== null) return moneyAmount(c, num, money);
   if (isTightNamed(c)) return num;
 
   const terms = readUnit(c);
@@ -627,12 +686,13 @@ function quantity(c: Cursor): Value {
   const firstUnit = singleUnit(terms);
   let total = num.n;
   let compoundTime = false;
+  let months = calendarMonths(num.n, firstUnit);
   let displayUnit: Unit | undefined;
 
   if (firstUnit !== undefined) {
     let currentUnit = firstUnit;
 
-    while (peek(c)?.type === 'number') {
+    while (peek(c)?.type === 'number' && peek(c)?.apart !== true) {
       const saved = c.at;
       const more = readNumber(c);
       let nextTerms =
@@ -667,14 +727,23 @@ function quantity(c: Cursor): Value {
         break;
       }
 
-      if (firstUnit.kind === 'time') compoundTime = true;
+      if (firstUnit.kind === 'time') {
+        compoundTime = true;
+        months += calendarMonths(more.n, nextUnit);
+      }
       total += (more.n * nextUnit.size) / firstUnit.size;
       currentUnit = nextUnit;
       displayUnit = nextUnit;
     }
   }
 
-  return finishAmount(c, total, terms, lakhFlag(num, undefined, compoundTime), displayUnit);
+  return finishAmount(
+    c,
+    total,
+    terms,
+    { ...lakhFlag(num, undefined, compoundTime), months: compoundTime ? months : undefined },
+    displayUnit,
+  );
 }
 
 /** Reads a line whole. A long number by itself is an account's or a phone's, unless something says that it `counts`. */
@@ -701,6 +770,14 @@ export function readFragment(
   from: number,
   page: Page,
 ): { readonly value: Value; readonly end: number } | null {
+  // No one argument of a failed calculation can stand for the answer.
+  if (
+    (tokens[0]?.text === 'product' && tokens[1]?.text === '(') ||
+    (tokens[0]?.text === 'log' && tokens[2]?.text === '(')
+  ) {
+    return null;
+  }
+
   const c = createCursor(tokens, page, from);
 
   try {

@@ -64,6 +64,24 @@ Already paid = P[ainting]
 বাকি = আয় - ভাড়া - বা[জার]
 ---
 
+---
+Deposit = 5000
+Deposit = unknown
+Dep[]
+Rent + D[]
+---
+---
+Deposit = 5000
+Deposit = unknown
+Deposit = 2500
+Dep[osit]
+---
+---
+Rent: 1500
+Rent: call Rahim
+Cost + R[ent]
+---
+
 == What a figure is of
 500 ri[yal]
 500 ta[ka]

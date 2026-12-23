@@ -52,6 +52,7 @@ const GROUPS: readonly (readonly [Kind, 1 | 2 | 3, readonly UnitSpec[]])[] = [
       [FOOT, 'ft', 'foot feet ফিট', 'ফুট'],
       [FOOT * 3, 'yd', 'yard', 'গজ'],
       [FOOT * 5280, 'mi', 'mile', 'মাইল'],
+      [1852, 'nautical mile', '', '', 'nautical miles'],
     ],
   ],
   [
@@ -75,6 +76,10 @@ const GROUPS: readonly (readonly [Kind, 1 | 2 | 3, readonly UnitSpec[]])[] = [
       [1e-6, 'ml', '', 'মিলি'],
       [1e-3, 'L', 'liter litre', 'লিটার'],
       [GAL, 'gal', 'gallon গ্যালন'],
+      [0.00454609, 'UK gallon', '', '', 'UK gallons'],
+      [GAL / 4, 'quart', '', '', 'quarts'],
+      [GAL / 8, 'pint', '', '', 'pints'],
+      [GAL / 128, 'fluid ounce', '', '', 'fluid ounces'],
       [GAL / 16, 'cup', 'কাপ', '', 'cups'],
       [GAL / 768, 'tsp', 'teaspoon'],
       [GAL / 256, 'tbsp', 'tablespoon'],
@@ -88,8 +93,11 @@ const GROUPS: readonly (readonly [Kind, 1 | 2 | 3, readonly UnitSpec[]])[] = [
       [1, 'g', 'gm gram', 'গ্রাম'],
       [1000, 'kg', 'kgs kilo কিলোগ্রাম', 'কেজি'],
       [1e6, 't', 'tonne ton', 'টন'],
+      [LB * 2000, 'short ton', '', '', 'short tons'],
+      [LB * 2240, 'long ton', '', '', 'long tons'],
       [LB, 'lb', 'lbs pound'],
       [LB / 16, 'oz', 'ounce আউন্স'],
+      [31.1034768, 'troy ounce', '', '', 'troy ounces'],
       [BHORI, 'bhori', 'vori tola', 'ভরি'],
       [BHORI / 16, 'ana', '', 'আনা'],
       [BHORI / 96, 'roti', 'ratti', 'রতি'],
@@ -132,7 +140,7 @@ const GROUPS: readonly (readonly [Kind, 1 | 2 | 3, readonly UnitSpec[]])[] = [
     1,
     [
       [1, '°C', 'celsius centigrade'],
-      [1, '°F', 'fahrenheit'],
+      [5 / 9, '°F', 'fahrenheit'],
       [1, 'K', 'kelvin'],
     ],
   ],
@@ -161,7 +169,10 @@ for (const [kind, span, rows] of GROUPS) {
       ...(bangla !== undefined && bangla !== '' ? { bangla } : {}),
     };
 
-    if (!label.includes(' ') && label !== 'B' && label !== 'K') {
+    if (label.includes(' ') && many !== undefined) {
+      UNITS.set(label.toLowerCase(), unit);
+      UNITS.set(many.toLowerCase(), unit);
+    } else if (!label.includes(' ') && label !== 'B' && label !== 'K') {
       addWordForms(label.toLowerCase(), unit);
     }
 
@@ -176,6 +187,14 @@ for (const [kind, span, rows] of GROUPS) {
 }
 
 export const known = (word: string): Unit => UNITS.get(word) as Unit;
+
+for (const suffix of ['', 's']) {
+  UNITS.set(`metric ton${suffix}`, known('ton'));
+  UNITS.set(`us gallon${suffix}`, known('gal'));
+  UNITS.set(`imperial gallon${suffix}`, known('uk gallon'));
+}
+UNITS.set('fl oz', known('fluid ounce'));
+
 export const one = (unit: Unit, power = 1): readonly Term[] => [{ unit, power }];
 const bits = (id: string, size: number): Unit => ({ id, kind: 'data', span: 1, size, label: id });
 const perUnit = (over: Unit, under: Unit): readonly Term[] => [
@@ -228,9 +247,9 @@ const MONEY: readonly MoneyRow[] = [
   ['EUR', '€', 'euro ইউরো'],
   ['GBP', '£', 'sterling পাউন্ড'],
   ['INR', '₹', 'rupee rs রুপি'],
-  ['AUD', 'A$', ''],
-  ['CAD', 'C$', ''],
-  ['SGD', 'S$', ''],
+  ['AUD', 'A$', 'au$'],
+  ['CAD', 'C$', 'ca$'],
+  ['SGD', 'S$', 'sg$'],
   ['JPY', '¥', 'yen ইয়েন', 0],
   ['CNY', 'CN¥', 'yuan rmb'],
   ['MYR', 'RM', 'ringgit রিংগিত'],
@@ -241,6 +260,38 @@ const MONEY: readonly MoneyRow[] = [
 
 /** The currencies it reads, whose rates the page is given. */
 export const CURRENCIES: readonly string[] = MONEY.map(([code]) => code);
+
+/** An empty code keeps another country's dollar, pound or rupee from being spent as one of ours. */
+export const COUNTRY_MONEY = new Map<string, string>();
+
+for (const [noun, bangla, code, countries] of [
+  ['dollar', 'ডলার', 'usd', 'american|us|আমেরিকান|মার্কিন|ইউএস'],
+  ['dollar', 'ডলার', 'aud', 'australian|aussie|অস্ট্রেলিয়ান|অস্ট্রেলীয়|অজি'],
+  ['dollar', 'ডলার', 'cad', 'canadian|কানাডিয়ান|কানাডীয়'],
+  ['dollar', 'ডলার', 'sgd', 'singapore|singaporean|সিঙ্গাপুর|সিঙ্গাপুরি'],
+  ['pound', 'পাউন্ড', 'gbp', 'british|ব্রিটিশ'],
+  ['rupee', 'রুপি', 'inr', 'indian|ভারতীয়'],
+  ['riyal', 'রিয়াল', 'sar', 'saudi|সৌদি'],
+  ['yen', 'ইয়েন', 'jpy', 'japanese|জাপানি'],
+  ['yuan', 'ইউয়ান', 'cny', 'chinese|চীনা'],
+  ['ringgit', 'রিংগিত', 'myr', 'malaysian|মালয়েশিয়ান'],
+  ['dirham', 'দিরহাম', 'aed', 'uae|emirati|আমিরাতি|ইউএই'],
+  ['dinar', 'দিনার', 'kwd', 'kuwaiti|কুয়েতি'],
+  ['taka', 'টাকা', 'bdt', 'bangladeshi|বাংলাদেশি|বাংলাদেশী'],
+  ['dollar', 'ডলার', '', 'new zealand|hong kong|taiwan|taiwanese|jamaican|fiji|fijian|namibian|bahamian|barbadian'],
+  ['dollar', 'ডলার', '', 'নিউজিল্যান্ড|হংকং|তাইওয়ান|জ্যামাইকান|ফিজি|নামিবিয়ান|বাহামিয়ান|বার্বাডিয়ান'],
+  ['pound', 'পাউন্ড', '', 'egyptian|lebanese|syrian|sudanese|মিশরীয়|লেবানিজ|সিরীয়|সুদানি'],
+  ['rupee', 'রুপি', '', 'pakistani|sri lankan|nepali|nepalese|mauritian|পাকিস্তানি|পাকিস্তানী|শ্রীলঙ্কান|নেপালি|মরিশিয়ান'],
+  ['riyal', 'রিয়াল', '', 'qatari|omani|iranian|yemeni|কাতারি|ওমানি|ইরানি|ইয়েমেনি'],
+  ['dinar', 'দিনার', '', 'bahraini|jordanian|iraqi|tunisian|algerian|libyan|serbian'],
+  ['dinar', 'দিনার', '', 'বাহরাইনি|জর্ডানিয়ান|ইরাকি|তিউনিসিয়ান|আলজেরিয়ান|লিবিয়ান|সার্বিয়ান'],
+  ['dirham', 'দিরহাম', '', 'moroccan|মরোক্কান'],
+] as const) {
+  for (const country of countries.split('|')) {
+    COUNTRY_MONEY.set(`${country} ${noun}`.normalize('NFC'), code);
+    COUNTRY_MONEY.set(`${country} ${bangla}`.normalize('NFC'), code);
+  }
+}
 
 export const CURRENCY = new Map<string, MoneyRow>();
 
@@ -256,6 +307,17 @@ for (const money of MONEY) {
       CURRENCY.set(`${key}s`, money);
     }
   }
+}
+
+/** Hundredths of a currency. The first is the one meant when no currency was named. */
+export const HUNDREDTHS = new Map<string, readonly string[]>();
+
+for (const [words, codes] of [
+  ['cent cents', ['USD', 'EUR', 'AUD', 'CAD', 'SGD']],
+  ['poisha paisa paysa পয়সা', ['BDT', 'INR']],
+  ['penny pence', ['GBP']],
+] as const) {
+  for (const word of words.split(' ')) HUNDREDTHS.set(word.normalize('NFC'), codes);
 }
 
 export type BanglaCase =
@@ -276,9 +338,9 @@ export function banglaCaseOf(word: string): BanglaCase | null {
   ] as const) {
     if (!normalized.endsWith(suffix)) continue;
     const stem = normalized.slice(0, -suffix.length);
-    const money = CURRENCY.get(stem);
+    const code = CURRENCY.get(stem)?.[0] ?? COUNTRY_MONEY.get(stem)?.toUpperCase();
 
-    if (money !== undefined) return { kind, code: money[0] };
+    if (code !== undefined) return { kind, code };
     const unit = kind === 'in' ? UNITS.get(stem) : undefined;
 
     if (unit !== undefined) return { kind: 'in', unit };
@@ -292,7 +354,9 @@ export function currencyNamed(word: string): string | undefined {
   const inBangla = banglaCaseOf(word);
 
   return (
-    CURRENCY.get(word)?.[0] ?? (inBangla !== null && 'code' in inBangla ? inBangla.code : undefined)
+    CURRENCY.get(word)?.[0] ??
+    HUNDREDTHS.get(word)?.[0] ??
+    (inBangla !== null && 'code' in inBangla ? inBangla.code : undefined)
   );
 }
 
@@ -364,7 +428,8 @@ export const BASE_TARGETS = new Set(
 );
 const EXTRA_TARGETS = new Set([
   ...BASE_TARGETS,
-  ...'sq square cu cb cubic date percent percentage'.split(' '),
+  ...HUNDREDTHS.keys(),
+  ...'sq square cu cb cubic date percent percentage dp'.split(' '),
 ]);
 
 const TARGET_WORDS: readonly string[] = [
@@ -379,7 +444,11 @@ const TARGET_WORDS: readonly string[] = [
 export const isTargetPrefix = (word: string): boolean =>
   word.length >= 1 &&
   word.length <= 12 &&
-  TARGET_WORDS.some((target) => target.length > word.length && target.startsWith(word));
+  // `long` is a word of its own, and no beginning of `long ton`.
+  TARGET_WORDS.some(
+    (target) =>
+      target.length > word.length && target.startsWith(word) && target.charAt(word.length) !== ' ',
+  );
 
 export const isKnownTarget = (raw: string, text: string): boolean =>
   lookupUnit(raw, text, 16, 96) !== undefined ||

@@ -32,7 +32,7 @@ export const FUNCTIONS: ReadonlyMap<string, (x: number) => number> = new Map<
   string,
   (x: number) => number
 >([
-  ...'sqrt cbrt abs round exp trunc sinh cosh tanh asin acos atan asinh acosh atanh log2 log10'
+  ...'sqrt cbrt abs exp sinh cosh tanh asin acos atan asinh acosh atanh log2 log10'
     .split(' ')
     .map((name): [string, (x: number) => number] => [name, Math[name as 'sin']]),
   ...'sin cos tan'
@@ -40,6 +40,8 @@ export const FUNCTIONS: ReadonlyMap<string, (x: number) => number> = new Map<
     .map((name): [string, (x: number) => number] => [`arc${name}`, Math[`a${name}` as 'asin']]),
   ['ceil', (x) => Math.ceil(clean(x))],
   ['floor', (x) => Math.floor(clean(x))],
+  ['trunc', (x) => Math.trunc(clean(x))],
+  ['round', (x) => Math.sign(x) * Math.round(Math.abs(clean(x)))],
   ['sin', turned(Math.sin)],
   ['cos', cosine],
   ['tan', (x) => (cosine(x) === 0 ? none() : turned(Math.tan)(x))],
@@ -65,7 +67,7 @@ export const MATH_FN =
 
 /** Functions of other calculators, which this one doesn't work out: `gcd(12, 18)`, `sec(1)`. */
 export const OTHER_FN =
-  /^(?:a?(?:sec|csc|cosec|cot|cotan)h?|sqr|sgn|sign|int|frac|fix|gcd|hcf|lcm|pow|power|hypot|mean|mode|var|variance|std|stdev|stddev|n[cp]r|comb|perm|gamma|rand|random)$/u;
+  /^(?:a?(?:sec|csc|cosec|cot|cotan)h?|sqr|sgn|sign|int|frac|fix|gcd|hcf|lcm|pow|power|hypot|ratio|mode|var|variance|std|stdev|stddev|n[cp]r|comb|perm|gamma|rand|random)$/u;
 
 export const WORD_NUMBERS: ReadonlyMap<string, number> = new Map(
   'a an one two three four five six seven eight nine ten'
@@ -126,7 +128,15 @@ export const isActionWord = (text: string): boolean =>
 
 /** Words that act as explicit math operators and prevent note fallback even with one figure. */
 export const OPERATOR_WORD =
-  /^(?:plus|minus|times|over|mod|xor|divided?|multiplied|x|at|per|এর|কত)$/u;
+  /^(?:plus|minus|times|over|mod|xor|divided?|multipl(?:y|ied)|x|at|per|এর|কত)$/u;
+
+export const isOperator = (token: Token | undefined): boolean =>
+  (token?.type === 'mark' && /^(?:[-+*/^&|]|<<|>>)$/u.test(token.text)) ||
+  (token?.type === 'word' &&
+    (OPERATOR_WORD.test(token.text) ||
+      ADD_WORD.test(token.text) ||
+      SUB_WORD.test(token.text) ||
+      token.text === 'mul'));
 
 export const isTrailingOpWord = (text: string): boolean =>
   CONVERT_WORD.test(text) ||
@@ -136,7 +146,7 @@ export const isTrailingOpWord = (text: string): boolean =>
   /^(?:of|off|on|is|by)$/u.test(text);
 
 export const NOW_WORD = /^(?:today|tomorrow|yesterday|now)$/u;
-const RESERVED_EXTRA = /^(?:mul|for|from)$/u;
+const RESERVED_EXTRA = /^(?:mul|for|from|ADD|NEGATIVE)$/u;
 
 /** Core operators that neither `=` nor `:` may redefine. */
 export const isReservedOperator = (text: string): boolean =>

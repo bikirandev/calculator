@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { calculate, suggest, type Setting } from './index';
 import { readPage, tryLine } from './page';
@@ -81,6 +81,13 @@ function offers(): { above: string; typed: string; offered: string | null }[] {
   });
 }
 
+function seeded(seed: number) {
+  return (limit: number) => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return Math.floor((seed / 2 ** 32) * limit);
+  };
+}
+
 describe('notepad calculator', () => {
   for (const page of examples()) {
     it(page.map((entry) => entry.text).join(' / '), () => {
@@ -92,12 +99,57 @@ describe('notepad calculator', () => {
     });
   }
 
-  it('keeps every character and gives a finite answer or none on unfinished and arbitrary pages', () => {
-    let seed = 0xb172;
-    function pick(limit: number) {
-      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-      return Math.floor((seed / 2 ** 32) * limit);
+  it('prints 4,000 sums to the last place shown', () => {
+    const pick = seeded(0xdec4);
+    const number = () => {
+      const power = pick(3) ? pick(43) - 12 : 0;
+      const digits = power === 30 || pick(4) === 0 ? 1 : 1 + pick(900) / 100;
+
+      return Number(`${pick(2) ? '-' : ''}${digits}e${power}`);
+    };
+
+    for (let printed = 0; printed < 4000;) {
+      let n = number();
+      let text = String(n);
+
+      for (let steps = 1 + pick(4); steps > 0; steps -= 1) {
+        const op = '+-*/^'[pick(5)];
+        const right = op === '^' ? (pick(2) ? 2 : -3) : number();
+
+        text = `(${text}) ${op} ${right}`;
+        if (op === '+') n += right;
+        else if (op === '-') n -= right;
+        else if (op === '*') n *= right;
+        else if (op === '/') n /= right;
+        else n **= right;
+      }
+
+      const answer = calculate(text, setting)[0]?.answer;
+      const actual = Number(answer?.replace(/,/gu, ''));
+      const size = Math.abs(n);
+
+      if (!Number.isFinite(n)) {
+        expect(answer, text).toBeNull();
+        continue;
+      }
+      printed += 1;
+
+      if (size !== 0 && (size < 1e-6 || size >= 1e15)) {
+        expect(actual, text).toBe(Number(n.toPrecision(6)));
+      } else {
+        const places =
+          size >= 1000 ? 2 : size >= 1 ? 4 : Math.min(10, 4 - Math.floor(Math.log10(size)));
+
+        // Allow half the last place, and the error in the last digit of the sum itself.
+        const tolerance = 0.5 * 10 ** -places + size * Number.EPSILON;
+
+        expect(Math.abs(actual - n), text).toBeLessThanOrEqual(tolerance);
+      }
     }
+  }, 2000);
+
+  it('keeps every character and gives a finite answer or none on unfinished and arbitrary pages', () => {
+    const pick = seeded(0xb172);
 
     const pieces = [
       'Rent',
@@ -223,6 +275,37 @@ describe('what a line being typed is offered', () => {
 });
 
 describe('with less said of the reader', () => {
+  it('takes a dollar to be worth one unless given another rate', () => {
+    const rates = { EUR: 0.92 };
+
+    expect(calculate('$500 in euros', { rates })[0]?.answer).toBe('€460');
+    expect(calculate('500 euros in dollars', { rates })[0]?.answer).toBe('$543.48');
+    expect(calculate('$500 in euros', { rates: { ...rates, USD: 2 } })[0]?.answer).toBe('€230');
+  });
+
+  it.each(['missing', 'throwing'])('reads a page with a %s Intl.supportedValuesOf', async (how) => {
+    const original = Object.getOwnPropertyDescriptor(Intl, 'supportedValuesOf');
+    const fails = () => {
+      throw new RangeError();
+    };
+
+    vi.resetModules();
+    try {
+      Object.defineProperty(Intl, 'supportedValuesOf', {
+        configurable: true,
+        value: how === 'missing' ? undefined : fails,
+      });
+      const { calculate } = await import('./index');
+      const page = calculate('Lunch 200 + 50\ntime in London', setting);
+
+      expect(page.map((line) => line.answer)).toEqual(['250', '6:00 am']);
+    } finally {
+      if (original !== undefined) Object.defineProperty(Intl, 'supportedValuesOf', original);
+      else Reflect.deleteProperty(Intl, 'supportedValuesOf');
+      vi.resetModules();
+    }
+  });
+
   it('answers, and says how a line goes on, with nothing said at all', () => {
     expect(calculate('$20 + $5').map((line) => line.answer)).toEqual(['$25']);
     expect(calculate('today')[0]?.answer).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/u);
@@ -251,6 +334,7 @@ describe('with less said of the reader', () => {
       ['৳500 + $20', null],
       ['$10 / ৳500', null],
       ['how many taka is $50', null],
+      ['how many taka is 50 cents', null],
       ['৫০০ ডলার টাকায়', null],
       ['১০০০০ টাকা ডলারে', null],
     ];

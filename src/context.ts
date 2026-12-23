@@ -73,6 +73,9 @@ export interface Page {
   /** Most recent answered line anywhere above, for `prev` / `previous`. */
   last: Value | null;
 
+  /** The last total or average had no answer, so a line that goes on from it has none either. */
+  lost: boolean;
+
   /** True when the current block began a `- item` bullet list before any amount appeared. */
   dashed: boolean;
 

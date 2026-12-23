@@ -2,12 +2,14 @@
  * Cursor primitives and leaf readers (numbers, fractions, units, currencies, dates, clocks, zones).
  */
 
-import { calendarDay, momentAt, monthOf, weekday, weekdayOf, zoneNamed } from './calendar';
+import { calendarDay, momentAt, monthOf, namedDay, weekday, weekdayOf, zoneNamed } from './calendar';
 import type { Page, Part } from './context';
 import type { Token } from './tokens';
 import {
   banglaCaseOf,
   CURRENCY,
+  currencyNamed,
+  HUNDREDTHS,
   isKnownTarget,
   isTargetPrefix,
   known,
@@ -16,6 +18,7 @@ import {
   one,
   RATES,
   SCALES,
+  UNITS,
   type BanglaCase,
   type Term,
   type Unit,
@@ -52,6 +55,20 @@ export const isTargetToken = (t: Token | undefined): boolean =>
   ((t.type === 'mark' && t.text === '%') ||
     t.type === 'sign' ||
     (t.type === 'word' && isKnownTarget(t.raw, t.text)));
+
+/** A unit in two words: `nautical mile`, `fl oz`. */
+export function unitOfTwo(list: readonly Token[], at: number): Unit | undefined {
+  const first = list[at];
+  const second = list[at + 1];
+
+  return first?.type === 'word' && second?.type === 'word'
+    ? UNITS.get(`${first.text} ${second.text}`)
+    : undefined;
+}
+
+/** Whether what stands there is what a figure can be turned into: `in km`, `in nautical miles`. */
+export const isTargetAt = (list: readonly Token[], at: number): boolean =>
+  isTargetToken(list[at]) || unitOfTwo(list, at) !== undefined;
 
 export const createCursor = (list: readonly Token[], page: Page, at = 0): Cursor => ({
   list,
@@ -144,10 +161,13 @@ export function leave(c: Cursor): void {
 export const unitWord = (c: Cursor, token: Token | undefined): Unit | undefined =>
   token?.type === 'word' ? lookupUnit(token.raw, token.text, c.page.em, c.page.ppi) : undefined;
 
+export const exchangeRate = (page: Page, code: string): number | undefined =>
+  page.setting.rates[code] ?? (code === 'USD' ? 1 : undefined);
+
 export function moneyByCode(c: Cursor, code: string): Unit | null {
   const row = CURRENCY.get(code.toLowerCase());
 
-  return row === undefined ? null : moneyUnit(row[0], row[1], c.page.setting.rates[code]);
+  return row === undefined ? null : moneyUnit(row[0], row[1], exchangeRate(c.page, code));
 }
 
 /**
@@ -200,10 +220,21 @@ export const banglaCase = (c: Cursor): BanglaCase | null => {
   return token?.type === 'word' ? banglaCaseOf(token.text) : null;
 };
 
+const pairedUnit = (c: Cursor, ahead: number): Unit | undefined => unitOfTwo(c.list, c.at + ahead);
+
 export function readUnit(c: Cursor): readonly Term[] | null {
   const token = peek(c);
 
   if (token?.type !== 'word') return null;
+
+  const pair = pairedUnit(c, 0);
+
+  if (pair !== undefined) {
+    takeWord(c);
+    takeWord(c);
+
+    return one(pair);
+  }
 
   // `in` is inches unless followed by a conversion target (`5 ft 7 in in cm`, `12 ft 6 in x 10 ft`).
   if (token.text === 'in') {
@@ -212,7 +243,7 @@ export function readUnit(c: Cursor): readonly Term[] | null {
     if (
       next !== undefined &&
       next.text !== 'in' &&
-      (isTargetToken(next) ||
+      (isTargetAt(c.list, c.at + 1) ||
         (next.type === 'word' &&
           (zoneNamed(next.text) !== undefined ||
             (peek(c, 2) === undefined && isTargetPrefix(next.text)))))
@@ -225,11 +256,12 @@ export function readUnit(c: Cursor): readonly Term[] | null {
     return one(known('inch'));
   }
 
-  // Lower-case `c` and `f` are degrees when converted to another temperature unit (`37 c in f`).
+  // Lower-case `c` and `f` are degrees in a temperature conversion or a rate over time.
   if (
     (token.text === 'c' || token.text === 'f') &&
-    isWordAt(c, 1, 'in', 'to', 'into') &&
-    /^(?:c|f|k|celsius|fahrenheit|kelvin|°c|°f)$/u.test(peek(c, 2)?.text ?? '')
+    ((isWordAt(c, 1, 'in', 'to', 'into') &&
+      /^(?:c|f|k|celsius|fahrenheit|kelvin|°c|°f)$/u.test(peek(c, 2)?.text ?? '')) ||
+      (isWordAt(c, 1, '/', 'per') && unitWord(c, peek(c, 2))?.kind === 'time'))
   ) {
     takeWord(c);
 
@@ -301,7 +333,8 @@ export function readUnder(
 ): { readonly terms: readonly Term[]; readonly perItem: boolean } {
   const token = peek(c);
   const next = peek(c, 1);
-  const unit = unitWord(c, next);
+  const pair = pairedUnit(c, 1);
+  const unit = pair ?? unitWord(c, next);
   const isSlash = token?.type === 'mark' && token.text === '/';
   const isPer = token?.type === 'word' && token.text === 'per';
   const isArticle = token?.type === 'word' && (token.text === 'a' || token.text === 'an');
@@ -309,6 +342,7 @@ export function readUnder(
   if (unit !== undefined && (isSlash || isPer || (isArticle && unit.kind === 'time'))) {
     take(c, isSlash ? undefined : 'word');
     takeWord(c);
+    if (pair !== undefined) takeWord(c);
 
     return { terms: [...terms, { unit, power: -1 }], perItem: false };
   }
@@ -370,7 +404,10 @@ export function readNumber(c: Cursor): Amount {
     } else if (
       isTightFraction(token, a, b) &&
       d?.type === 'word' &&
-      (d.text === 'of' || isUnitOrMoney(d.raw, d.text))
+      (d.text === 'of' ||
+        isUnitOrMoney(d.raw, d.text) ||
+        pairedUnit(c, 2) !== undefined ||
+        HUNDREDTHS.has(d.text))
     ) {
       c.at += 2;
       n /= b?.n ?? 1;
@@ -393,10 +430,27 @@ export function readNumber(c: Cursor): Amount {
       continue;
     }
 
-    const afterNext = lastScale !== Infinity && next?.type === 'number' ? peek(c, 1) : undefined;
+    // A dozen ends the count.
+    if (lastScale === Infinity || lastScale === 12 || next?.type !== 'number' || next.apart) break;
+    const afterNext = peek(c, 1);
     const smaller = afterNext?.type === 'word' ? SCALES.get(afterNext.text)?.size : undefined;
 
-    if (smaller === undefined || smaller >= lastScale) break;
+    if (smaller === undefined) {
+      // A small count beside a price (`1 lakh 5 people`) is not the rest of that price.
+      const rest = next.n ?? 0;
+      const counts =
+        next.counts === true ||
+        (afterNext?.type === 'word' &&
+          currencyNamed(afterNext.text) === undefined &&
+          isKnownTarget(afterNext.raw, afterNext.text));
+
+      if (rest >= lastScale || (counts && rest < lastScale / 10)) break;
+      if (PCT_WORD.test(afterNext?.text ?? '') || isWordAt(c, 1, 'per', 'each')) break;
+      take(c);
+      n += rest;
+      break;
+    }
+    if (smaller >= lastScale) break;
     n += (take(c).n ?? 0) * smaller;
     const said = take(c, 'number').text;
 
@@ -446,19 +500,11 @@ export function tryNamedDay(c: Cursor, dir: 'future' | 'past' | null): Day | nul
   take(c, 'number');
   if (isWord(c, ',') && isYearToken(peek(c, 1))) take(c);
 
-  const hasYear = isYearToken(peek(c));
-  const year = hasYear ? (take(c).n ?? 0) : new Date(c.page.today).getUTCFullYear();
   const [month, dayNum] = pair;
-  const result = calendarDay(year, month, dayNum);
-  const shift = hasYear
-    ? 0
-    : dir === 'future' && result.at < c.page.today
-      ? 1
-      : dir === 'past' && result.at > c.page.today
-        ? -1
-        : 0;
 
-  return shift === 0 ? result : calendarDay(year + shift, month, dayNum);
+  return isYearToken(peek(c))
+    ? calendarDay(take(c).n ?? 0, month, dayNum)
+    : namedDay(c.page.today, month, dayNum, dir);
 }
 
 export function readDayTarget(c: Cursor, dir: 'future' | 'past'): Day | null {
@@ -474,11 +520,11 @@ export function readDayTarget(c: Cursor, dir: 'future' | 'past'): Day | null {
   return weekday(c.page.today, index, dir === 'past');
 }
 
-/** Match a time zone name of 1 to 3 words starting at `from`, returning `{ zone, count }`. */
+/** Match a time zone starting at `from`, trying the longest name first. */
 export function zoneSpan(
   list: readonly Token[],
   from: number,
-  counts: readonly number[] = [3, 2, 1],
+  counts: readonly number[] = [4, 3, 2, 1],
 ): { readonly zone: string; readonly count: number } | null {
   for (const count of counts) {
     let joined = '';
@@ -505,7 +551,7 @@ export function zoneSpan(
   return null;
 }
 
-/** A place with a clock, in up to three words (`New York`, `Abu Dhabi`, `London`). */
+/** A place with a clock (`New York`, `Ho Chi Minh City`, `London`). */
 export function readZone(c: Cursor): string | null {
   const found = zoneSpan(c.list, c.at);
 
